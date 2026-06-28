@@ -22,6 +22,8 @@
     "@tailwindcss/postcss": "^4",
     "eslint": "^8.40.0",
     "eslint-config-next": "^14.1.0",
+    "prettier": "^3.9.1",
+    "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "^4"
   }
 }

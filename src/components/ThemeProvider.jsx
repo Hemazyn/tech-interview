@@ -1,53 +1,57 @@
-"use client";
+"use client"
+import { createContext, useContext, useEffect, useState } from "react"
 
-import { createContext, useContext, useEffect, useState } from "react";
-
-const ThemeContext = createContext();
-
-export const useTheme = () => useContext(ThemeContext);
+const ThemeContext = createContext({
+  theme: "system",
+  setTheme: () => {},
+  resolvedTheme: "light",
+})
 
 export const ThemeProvider = ({ children }) => {
-     const [theme, setTheme] = useState("system");
+  const [theme, setThemeState] = useState("system")
+  const [resolvedTheme, setResolvedTheme] = useState("light")
+  const [mounted, setMounted] = useState(false)
 
-     useEffect(() => {
-          const savedTheme = localStorage.getItem("theme");
-          setTheme(savedTheme || "system");
-     }, []);
+  useEffect(() => {
+    const stored = localStorage.getItem("theme") || "system"
+    setThemeState(stored)
+    setMounted(true)
+  }, [])
 
-     useEffect(() => {
-          const root = document.documentElement;
+  useEffect(() => {
+    if (!mounted) return
 
-          const applyTheme = (mode) => {
-               let actualTheme = mode;
-               if (mode === "system") {
-                    actualTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-                         ? "dark"
-                         : "light";
-               }
+    const root = document.documentElement
 
-               if (actualTheme === "dark") {
-                    root.classList.add("dark");
-                    root.style.setProperty("--background", "#1A1A1A");
-                    root.style.setProperty("--foreground", "#D1D5DB");
-               } else {
-                    root.classList.remove("dark");
-                    root.style.setProperty("--background", "#FAF9F6");
-                    root.style.setProperty("--foreground", "#2A2A2A");
-               }
+    const applyTheme = (t) => {
+      if (t === "dark") {
+        root.classList.add("dark")
+        setResolvedTheme("dark")
+      } else {
+        root.classList.remove("dark")
+        setResolvedTheme("light")
+      }
+    }
 
-               if (mode === "light" || mode === "dark") {
-                    localStorage.setItem("theme", mode);
-               } else {
-                    localStorage.removeItem("theme");
-               }
-          };
+    if (theme === "system") {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)")
+      applyTheme(mq.matches ? "dark" : "light")
+      const handler = (e) => applyTheme(e.matches ? "dark" : "light")
+      mq.addEventListener("change", handler)
+      return () => mq.removeEventListener("change", handler)
+    } else {
+      applyTheme(theme)
+    }
+  }, [theme, mounted])
 
-          applyTheme(theme);
-     }, [theme]);
+  const setTheme = (t) => {
+    setThemeState(t)
+    localStorage.setItem("theme", t)
+  }
 
-     return (
-          <ThemeContext.Provider value={{ theme, setTheme }}>
-               {children}
-          </ThemeContext.Provider>
-     );
-};
+  if (!mounted) return null
+
+  return <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>{children}</ThemeContext.Provider>
+}
+
+export const useTheme = () => useContext(ThemeContext)
