@@ -1,291 +1,734 @@
-"use client";
-import { useSearchParams } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
-import { generateQuestions } from '@/app/api/generateQuestions/route';
-import { fetchQuestions } from '@/utils/fetchQuestions';
-import { Loading, Header } from "@/components";
-import { FiClock, FiBookmark, FiCheckSquare, FiEdit3, FiThumbsUp, FiThumbsDown, } from "react-icons/fi";
+"use client"
+import { useSearchParams } from "next/navigation"
+import { useState, useEffect, useRef } from "react"
+import { fetchQuestions } from "@/utils/fetchQuestions"
+import { Loading, Header } from "@/components"
+import { FiClock, FiBookmark, FiEdit3, FiCheckCircle, FiXCircle, FiPlay, FiPause, FiRotateCcw, FiAlertCircle, FiArrowLeft, FiAward, FiTarget, FiEye, FiChevronDown, FiChevronUp } from "react-icons/fi"
+import Link from "next/link"
 
-const QuestionsPage = () => {
-     const searchParams = useSearchParams();
-     const role = searchParams.get("role");
-     const field = searchParams.get("field");
-     const experience = searchParams.get("experience");
-     const category = searchParams.get("category");
-     const difficulty = searchParams.get("difficulty");
-     const numQuestions = parseInt(searchParams.get("numQuestions"));
+import { saveSes, saveBookmark, isBookmarked } from "@/lib/storage"
+import ShareModal from "@/components/ShareModal"
+import KeyboardShortcutsModal from "@/components/KeyboardShortcutsModal"
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 
-     const [questions, setQuestions] = useState([]);
-     const [revealedAnswers, setRevealedAnswers] = useState([]);
-     const [markedForReview, setMarkedForReview] = useState([]);
-     const [gotCorrect, setGotCorrect] = useState([]);
-     const [notes, setNotes] = useState([]);
-     const [isLoading, setIsLoading] = useState(true);
-     const [error, setError] = useState(null);
-     const [timer, setTimer] = useState(0);
-     const [isTimerRunning, setIsTimerRunning] = useState(false);
-     const [score, setScore] = useState(0);
-     const [scoreSubmitted, setScoreSubmitted] = useState(false);
-     const timerRef = useRef(null);
+/* ── Config ── */
+const difficultyConfig = {
+  easy: {
+    label: "Easy",
+    classes: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+    dark: "dark:text-emerald-400",
+  },
+  medium: {
+    label: "Medium",
+    classes: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+    dark: "dark:text-amber-400",
+  },
+  hard: {
+    label: "Hard",
+    classes: "bg-red-500/10 text-red-600 border-red-500/20",
+    dark: "dark:text-red-400",
+  },
+}
 
-     const storageKey = `${role}_${field}_${experience}_${category}_${category}_${numQuestions}`;
+/* ── Subcomponents ── */
+const Badge = ({ children, className = "" }) => <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${className}`}>{children}</span>
 
-     useEffect(() => {
-          if (!role || !field || !experience || !category || !difficulty || !numQuestions) return;
+const StatCard = ({ icon, label, value, sub, color }) => (
+  <div className="flex items-center gap-3 rounded-xl p-4" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg" style={{ background: `${color}15`, color }}>
+      {icon}
+    </div>
+    <div className="flex flex-col">
+      <span className="text-xl leading-none font-black" style={{ color }}>
+        {value}
+      </span>
+      <span className="mt-0.5 text-xs font-semibold" style={{ color: "var(--foreground)" }}>
+        {label}
+      </span>
+      {sub && (
+        <span className="text-[10px]" style={{ color: "var(--muted)" }}>
+          {sub}
+        </span>
+      )}
+    </div>
+  </div>
+)
 
-          const fetchAndSetQuestions = async () => {
-               setIsLoading(true);
-               setError(null);
-               setQuestions([]);
-               setRevealedAnswers(Array(numQuestions).fill(false));
-               setNotes(Array(numQuestions).fill(""));
-               setMarkedForReview(Array(numQuestions).fill(false));
+/* Option letter labels */
+const OPTION_LETTERS = ["A", "B", "C", "D"]
 
-               try {
-                    const generated = await fetchQuestions({ role, field, experience, category, difficulty, numQuestions });
-                    const parsed = typeof generated === "string" ? JSON.parse(generated) : generated;
+export default function QuestionsPage() {
+  const searchParams = useSearchParams()
+  const role = searchParams.get("role")
+  const field = searchParams.get("field")
+  const experience = searchParams.get("experience")
+  const category = searchParams.get("category")
+  const difficulty = searchParams.get("difficulty")
+  const numQuestions = parseInt(searchParams.get("numQuestions"))
 
-                    // console.log(parsed.questions);
+  /* State */
+  const [questions, setQuestions] = useState([])
+  const [selectedAnswers, setSelectedAnswers] = useState([])
+  const [markedForReview, setMarkedForReview] = useState([])
+  const [notes, setNotes] = useState([])
+  const [expandedNotes, setExpandedNotes] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [timer, setTimer] = useState(0)
+  const [isTimerRunning, setIsTimerRunning] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [activeTab, setActiveTab] = useState("all")
+  const timerRef = useRef(null)
+  const questionRefs = useRef([])
 
-                    if (parsed?.questions && Array.isArray(parsed.questions)) {
-                         // console.log("Fetched questions:", parsed.questions);
-                         setQuestions(parsed.questions);
-                    } else {
-                         console.warn("No valid questions array in the response.");
-                         setQuestions([]);
-                         setError("No questions found. Please try a different configuration.");
-                    }
-               } catch (err) {
-                    console.error("Fetch error:", err);
-                    setError('Could not load questions. Please try again.');
-               } finally {
-                    setIsLoading(false);
-               }
-          };
+  const [showShare, setShowShare] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  const [bookmarkedIds, setBookmarkedIds] = useState({})
 
-          fetchAndSetQuestions();
-     }, [role, field, experience, category, difficulty, numQuestions]);
+  /* ── Fetch Questions ── */
+  useEffect(() => {
+    if (!role || !field || !experience || !category || !difficulty || !numQuestions) return
 
-     // Persist all states
-     useEffect(() => {
-          localStorage.setItem(`${storageKey}_answers`, JSON.stringify(revealedAnswers));
-     }, [revealedAnswers]);
+    const load = async () => {
+      setIsLoading(true)
+      setError(null)
+      setQuestions([])
+      setSelectedAnswers([])
+      setMarkedForReview([])
+      setNotes([])
+      setExpandedNotes([])
+      setSubmitted(false)
 
-     useEffect(() => {
-          localStorage.setItem(`${storageKey}_notes`, JSON.stringify(notes));
-     }, [notes]);
+      try {
+        const raw = await fetchQuestions({
+          role,
+          field,
+          experience,
+          category,
+          difficulty,
+          numQuestions,
+        })
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
 
-     useEffect(() => {
-          localStorage.setItem(`${storageKey}_marked`, JSON.stringify(markedForReview));
-     }, [markedForReview]);
+        if (parsed?.questions?.length) {
+          setQuestions(parsed.questions)
+          setSelectedAnswers(Array(parsed.questions.length).fill(null))
+          setMarkedForReview(Array(parsed.questions.length).fill(false))
+          setNotes(Array(parsed.questions.length).fill(""))
+          setExpandedNotes(Array(parsed.questions.length).fill(false))
+          startTimer()
+        } else {
+          setError("No questions generated. Try different settings.")
+        }
+      } catch (err) {
+        setError(err.message || "Could not load questions. Please try again.")
+      } finally {
+        setIsLoading(false)
+      }
+    }
 
-     useEffect(() => {
-          localStorage.setItem(`${storageKey}_correct`, JSON.stringify(gotCorrect));
-     }, [gotCorrect]);
+    load()
+    return () => clearInterval(timerRef.current)
+  }, [role, field, experience, category, difficulty, numQuestions])
 
-     useEffect(() => {
-          localStorage.setItem(`${storageKey}_timer`, timer.toString());
-     }, [timer]);
+  /* ── Timer ── */
+  const startTimer = () => {
+    if (timerRef.current) return
+    setIsTimerRunning(true)
+    timerRef.current = setInterval(() => setTimer((p) => p + 1), 1000)
+  }
 
-     useEffect(() => {
-          return () => {
-               if (timerRef.current) clearInterval(timerRef.current);
-          };
-     }, []);
+  const pauseTimer = () => {
+    setIsTimerRunning(false)
+    clearInterval(timerRef.current)
+    timerRef.current = null
+  }
 
-     const toggleAnswer = (index) => {
-          setRevealedAnswers((prev) => {
-               const updated = [...prev];
-               updated[index] = !updated[index];
-               return updated;
-          });
-     };
+  const resetTimer = () => {
+    pauseTimer()
+    setTimer(0)
+  }
 
-     const toggleMarkForReview = (index) => {
-          setMarkedForReview((prev) => {
-               const updated = [...prev];
-               updated[index] = !updated[index];
-               return updated;
-          });
-     };
+  const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
 
-     const updateNote = (index, content) => {
-          setNotes((prev) => {
-               const updated = [...prev];
-               updated[index] = content;
-               return updated;
-          });
-     };
+  /* ── Actions ── */
+  const selectAnswer = (questionIndex, option) => {
+    if (submitted) return
+    setSelectedAnswers((prev) => {
+      const updated = [...prev]
+      updated[questionIndex] = option
+      return updated
+    })
+  }
 
-     const markCorrectness = (index, value) => {
-          setGotCorrect((prev) => {
-               const updated = [...prev];
-               updated[index] = value;
-               return updated;
-          });
-     };
+  const toggleMark = (i) =>
+    setMarkedForReview((prev) => {
+      const u = [...prev]
+      u[i] = !u[i]
+      return u
+    })
 
-     const startTimer = () => {
-          setIsTimerRunning(true);
-          if (!timerRef.current) {
-               timerRef.current = setInterval(() => {
-                    setTimer((prev) => prev + 1);
-               }, 1000);
-          }
-     };
+  const updateNote = (i, v) =>
+    setNotes((prev) => {
+      const u = [...prev]
+      u[i] = v
+      return u
+    })
 
-     const pauseTimer = () => {
-          setIsTimerRunning(false);
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-     };
+  const toggleNoteExpand = (i) =>
+    setExpandedNotes((prev) => {
+      const u = [...prev]
+      u[i] = !u[i]
+      return u
+    })
 
-     const resetTimer = () => {
-          pauseTimer();
-          setTimer(0);
-     };
+  const handleSubmit = () => {
+    setSubmitted(true)
+    pauseTimer()
+    window.scrollTo({ top: 0, behavior: "smooth" })
 
-     const formatTime = (seconds) => {
-          const mins = Math.floor(seconds / 60);
-          const secs = seconds % 60;
-          return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-     };
+    // Save to history
+    saveSes({
+      role,
+      field,
+      experience,
+      category,
+      difficulty,
+      totalQuestions: questions.length,
+      correct,
+      incorrect,
+      accuracy,
+      timeTaken: timer,
+    })
+  }
 
-     const totalScore = gotCorrect.filter((v) => v === true).length;
+  const handleBookmark = (question) => {
+    const saved = saveBookmark(question)
+    if (saved) {
+      setBookmarkedIds((prev) => ({ ...prev, [question.question]: true }))
+    }
+  }
 
-     const handleSubmit = () => {
-          let total = 0;
-          revealedAnswers.forEach((revealed, index) => { if (revealed) { total += 1; } });
-          setScore(total);
-          setScoreSubmitted(true);
-          pauseTimer();
-     };
+  useKeyboardShortcuts({
+    "?": () => setShowShortcuts(true),
+    escape: () => {
+      setShowShare(false)
+      setShowShortcuts(false)
+    },
+    s: () => {
+      if (!submitted && answered > 0) handleSubmit()
+    },
+  })
 
-     const orderedQuestions = questions
-          ?.map((q, index) => ({ ...q, originalIndex: index }))
-          .sort((a, b) => {
-               const aSeen = revealedAnswers[a.originalIndex];
-               const bSeen = revealedAnswers[b.originalIndex];
-               return aSeen === bSeen ? 0 : aSeen ? 1 : -1;
-          });
+  const handleRetry = () => {
+    setSubmitted(false)
+    setSelectedAnswers(Array(questions.length).fill(null))
+    setMarkedForReview(Array(questions.length).fill(false))
+    setNotes(Array(questions.length).fill(""))
+    setExpandedNotes(Array(questions.length).fill(false))
+    resetTimer()
+    startTimer()
+  }
 
-     return (
-          <>
-               <Header />
-               <div className="w-full h-full px-5 pt-24 pb-10 mx-auto">
-                    <div className="max-w-4xl p-4 mx-auto border rounded-lg shadow-md text sm:p-6">
-                         <div className="z-50 flex flex-col h-full p-3 mb-4 border rounded-md sm:flex-row sm:items-center sm:justify-between">
-                              <h1 className="mb-2 text-lg font-bold sm:text-xl sm:mb-0">Generated Questions</h1>
-                              <div className="flex flex-wrap items-center gap-2 text-sm">
-                                   {role && (
-                                        <span className="px-2 py-1 font-medium text-blue-800 bg-blue-100 rounded">{role}</span>
-                                   )}
-                                   {field && (
-                                        <span className="px-2 py-1 font-medium text-blue-800 bg-blue-100 rounded">{field}</span>
-                                   )}
-                                   {experience && (
-                                        <span className="px-2 py-1 font-medium text-blue-800 bg-blue-100 rounded">{experience}</span>
-                                   )}
-                                   {category && (
-                                        <span className="px-2 py-1 font-medium text-blue-800 bg-blue-100 rounded">{category}</span>
-                                   )}
-                                   {difficulty && (
-                                        <span className="px-2 py-1 font-medium text-blue-800 bg-blue-100 rounded">{difficulty}</span>
-                                   )}
-                                   <span className="px-2 py-1 font-medium text-gray-600 bg-gray-100 rounded">Score: {totalScore}/{questions.length}</span>
-                              </div>
-                         </div>
-                         {/* Timer  */}
-                         <div className="flex flex-col items-start justify-between gap-2 mb-6 text-sm sm:flex-row sm:items-center sm:gap-0">
-                              <div className="flex items-center gap-2">
-                                   <FiClock /> <span>Time: {formatTime(timer)}</span>
-                              </div>
-                              <div className="flex gap-2">
-                                   {!isTimerRunning ? (
-                                        <button onClick={startTimer} className="px-3 py-1 text-white bg-blue-500 rounded hover:bg-blue-600">Start</button>
-                                   ) : (
-                                        <button onClick={pauseTimer} className="px-3 py-1 text-white bg-yellow-500 rounded hover:bg-yellow-600">Pause</button>
-                                   )}
-                                   <button onClick={resetTimer} className="px-3 py-1 text-white bg-gray-500 rounded hover:bg-gray-600">Reset</button>
-                              </div>
-                         </div>
-                         {/* Questions */}
-                         {isLoading ? (
-                              <Loading />
-                         ) : error ? (
-                              <div className="p-4 text-red-700 border border-red-200 rounded bg-red-50">
-                                   <p className="font-medium">Error:</p>
-                                   <p>{error}</p>
-                              </div>
-                         ) : (
-                              <div className="space-y-6">
-                                   {Array.isArray(questions) && questions.length > 0 ? (
-                                        questions.map((q, index) => (
-                                             <div key={q.id || index} className={`border rounded-md ${markedForReview[index] ? "border-yellow-300 ring-2 ring-yellow-100" : "border-gray-200"}`}>
-                                                  <div className="p-4 bg-gray-200">
-                                                       <div className="flex items-start justify-between">
-                                                            <div className="flex flex-wrap gap-2 text-xs font-medium">
-                                                                 {q.category && (
-                                                                      <span className="px-2 py-1 text-blue-800 bg-blue-100 rounded">{q.category}</span>
-                                                                 )}
-                                                                 {q.difficulty && (
-                                                                      <span className={`px-2 py-1 rounded ${q.difficulty === "Easy" ? "bg-green-100 text-green-800" : q.difficulty === "Medium" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-800"}`}>{q.difficulty}</span>
-                                                                 )}
-                                                            </div>
-                                                            <button onClick={() => toggleMarkForReview(index)} className={`p-2 rounded-full ${markedForReview[index] ? "text-yellow-500 bg-yellow-100" : "text-gray-400 hover:text-yellow-500"}`}><FiBookmark /></button>
-                                                       </div>
-                                                       <p className="mt-3 text-sm font-medium text-gray-800 sm:text-base">
-                                                            <span className="mr-2 font-bold text-blue-600">{index + 1}. </span>{q.question}
-                                                       </p>
-                                                       <div className="flex gap-2 mt-4">
-                                                            <button onClick={() => toggleAnswer(index)} className={`px-4 py-1 rounded text-sm font-medium ${revealedAnswers[index] ? "bg-gray-200 text-gray-700 hover:bg-gray-300" : "bg-blue-500 text-white hover:bg-blue-600"}`}>
-                                                                 {revealedAnswers[index] ? "Hide Answer" : "Reveal Answer"}
-                                                            </button>
-                                                       </div>
-                                                  </div>
+  const scrollToQuestion = (i) => {
+    questionRefs.current[i]?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }
 
-                                                  {revealedAnswers[index] && (
-                                                       <div className="p-4 border-t border-blue-100 bg-blue-50">
-                                                            <h3 className="mb-2 text-sm font-semibold text-blue-700 uppercase">Answer:</h3>
-                                                            <p className="text-sm text-gray-700">{q.answer}</p>
+  /* ── Derived Stats ── */
+  const answered = selectedAnswers.filter((a) => a !== null).length
+  const correct = questions.filter((q, i) => selectedAnswers[i] === q.correctAnswer).length
+  const incorrect = submitted ? answered - correct : 0
+  const unanswered = questions.length - answered
+  const marked = markedForReview.filter(Boolean).length
+  const accuracy = answered > 0 ? Math.round((correct / questions.length) * 100) : 0
 
-                                                            <div className="flex items-center gap-4 mt-4 text-sm">
-                                                                 <span className="text-gray-600">Did you get it right?</span>
-                                                                 <button onClick={() => markCorrectness(index, true)} className={`flex items-center gap-1 px-2 py-1 rounded ${gotCorrect[index] === true ? "bg-green-500 text-white" : "bg-gray-200 text-gray-700 hover:bg-green-100"}`} >
-                                                                      <FiThumbsUp /> Yes
-                                                                 </button>
-                                                                 <button onClick={() => markCorrectness(index, false)} className={`flex items-center gap-1 px-2 py-1 rounded ${gotCorrect[index] === false ? "bg-red-500 text-white" : "bg-gray-200 text-gray-700 hover:bg-red-100"}`}>
-                                                                      <FiThumbsDown />  No
-                                                                 </button>
-                                                            </div>
-                                                       </div>
-                                                  )}
+  const filteredQuestions = questions
+    .map((q, i) => ({ ...q, originalIndex: i }))
+    .filter((q) => {
+      if (activeTab === "review") return markedForReview[q.originalIndex]
+      if (activeTab === "answered") return selectedAnswers[q.originalIndex] !== null
+      if (activeTab === "unanswered") return selectedAnswers[q.originalIndex] === null
+      return true
+    })
 
-                                                  <div className="p-4 bg-gray-200 border-t border-gray-200">
-                                                       <div className="flex items-center mb-2 text-sm text-gray-500">
-                                                            <FiEdit3 className="mr-1" /> Your Notes:
-                                                       </div>
-                                                       <textarea value={notes[index] || ""} onChange={(e) => updateNote(index, e.target.value)} placeholder="Add your notes here..." className="w-full p-2 border border-gray-300 rounded-md text-sm text-gray-700 min-h-[80px] focus:ring-blue-500 focus:border-blue-500"></textarea>
-                                                  </div>
-                                             </div>
-                                        ))
-                                   ) : (
-                                        <p>No question available</p>
-                                   )}
-                                   {/* Submit Button and Score */}
-                                   <div className="mt-8 text-center">
-                                        {!scoreSubmitted ? (
-                                             <button onClick={handleSubmit} className="px-6 py-2 text-white bg-green-600 rounded hover:bg-green-700">Submit Answers</button>
-                                        ) : (
-                                             <p className="text-lg font-semibold text-green-700">Your Score: {score} / {questions.length}</p>
-                                        )}
-                                   </div>
-                              </div>
-                         )}
+  /* ── Get option style ── */
+  const getOptionStyle = (questionIndex, option, question) => {
+    const isSelected = selectedAnswers[questionIndex] === option
+    const isCorrect = option === question.correctAnswer
+
+    if (!submitted) {
+      // Pre-submit: just show selected
+      if (isSelected) {
+        return {
+          background: "var(--accent)",
+          border: "2px solid var(--accent)",
+          color: "white",
+          transform: "scale(1.01)",
+        }
+      }
+      return {
+        background: "var(--background)",
+        border: "2px solid var(--card-border)",
+        color: "var(--foreground)",
+      }
+    }
+
+    // Post-submit
+    if (isCorrect) {
+      return {
+        background: "rgba(34, 197, 94, 0.1)",
+        border: "2px solid #22c55e",
+        color: "#16a34a",
+      }
+    }
+    if (isSelected && !isCorrect) {
+      return {
+        background: "rgba(239, 68, 68, 0.1)",
+        border: "2px solid #ef4444",
+        color: "#dc2626",
+        textDecoration: "line-through",
+        opacity: 0.8,
+      }
+    }
+    return {
+      background: "var(--background)",
+      border: "2px solid var(--card-border)",
+      color: "var(--muted)",
+      opacity: 0.5,
+    }
+  }
+
+  const getOptionIcon = (questionIndex, option, question) => {
+    if (!submitted) return null
+    const isCorrect = option === question.correctAnswer
+    const isSelected = selectedAnswers[questionIndex] === option
+
+    if (isCorrect) return <FiCheckCircle size={16} className="text-green-500" />
+    if (isSelected && !isCorrect) return <FiXCircle size={16} className="text-red-500" />
+    return null
+  }
+
+  /* ── Render ── */
+  return (
+    <>
+      <Header />
+      <div className="min-h-screen w-full pt-16" style={{ background: "var(--background)" }}>
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+          {/* ── Top Bar ── */}
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-black tracking-tight sm:text-2xl" style={{ color: "var(--foreground)" }}>
+                  {decodeURIComponent(role || "")}
+                </h1>
+                {experience && <Badge className="border border-blue-500/20 bg-blue-500/10 text-blue-600 capitalize">{experience}</Badge>}
+                {difficulty && difficultyConfig[difficulty] && <Badge className={`border ${difficultyConfig[difficulty].classes} capitalize`}>{difficultyConfig[difficulty].label}</Badge>}
+                {submitted && <Badge className="border border-green-500/20 bg-green-500/10 font-bold text-green-600">✓ Submitted</Badge>}
+              </div>
+              <p className="text-sm capitalize" style={{ color: "var(--muted)" }}>
+                {field?.replace(/&/g, " & ")} · {category} · {numQuestions} Questions
+              </p>
+            </div>
+
+            <Link
+              href="/"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+              style={{
+                color: "var(--muted)",
+                border: "1px solid var(--card-border)",
+                background: "var(--card)",
+              }}
+            >
+              <FiArrowLeft size={14} /> New Session
+            </Link>
+          </div>
+
+          {/* ── Score Banner (after submit) ── */}
+          {submitted && (
+            <div
+              className="animate-fadeInUp mb-6 overflow-hidden rounded-2xl p-6 sm:p-8"
+              style={{
+                background: accuracy >= 70 ? "linear-gradient(135deg, rgba(34,197,94,0.08), rgba(16,185,129,0.05))" : accuracy >= 40 ? "linear-gradient(135deg, rgba(245,158,11,0.08), rgba(251,191,36,0.05))" : "linear-gradient(135deg, rgba(239,68,68,0.08), rgba(248,113,113,0.05))",
+                border: `1px solid ${accuracy >= 70 ? "#22c55e30" : accuracy >= 40 ? "#f59e0b30" : "#ef444430"}`,
+              }}
+            >
+              <div className="flex flex-col items-center gap-6 sm:flex-row">
+                {/* Score Circle */}
+                <div
+                  className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-full"
+                  style={{
+                    background: accuracy >= 70 ? "#22c55e15" : accuracy >= 40 ? "#f59e0b15" : "#ef444415",
+                    border: `3px solid ${accuracy >= 70 ? "#22c55e" : accuracy >= 40 ? "#f59e0b" : "#ef4444"}`,
+                  }}
+                >
+                  <span className="text-3xl leading-none font-black" style={{ color: accuracy >= 70 ? "#22c55e" : accuracy >= 40 ? "#f59e0b" : "#ef4444" }}>
+                    {accuracy}%
+                  </span>
+                  <span className="text-[10px] font-bold uppercase" style={{ color: "var(--muted)" }}>
+                    Score
+                  </span>
+                </div>
+
+                {/* Details */}
+                <div className="flex-1 text-center sm:text-left">
+                  <h2 className="mb-1 text-2xl font-black" style={{ color: "var(--foreground)" }}>
+                    {accuracy >= 90 ? "Outstanding! 🏆" : accuracy >= 70 ? "Great job! 🎉" : accuracy >= 50 ? "Good effort! 💪" : accuracy >= 30 ? "Keep practicing! 📖" : "Don't give up! 🔥"}
+                  </h2>
+                  <p className="text-sm" style={{ color: "var(--muted)" }}>
+                    You got <strong style={{ color: "#22c55e" }}>{correct} correct</strong>, <strong style={{ color: "#ef4444" }}>{incorrect} incorrect</strong>
+                    {unanswered > 0 && (
+                      <>
+                        , and <strong style={{ color: "var(--muted)" }}>{unanswered} unanswered</strong>
+                      </>
+                    )}{" "}
+                    in <strong>{formatTime(timer)}</strong>
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+                    <Link href="/" className="rounded-xl px-5 py-2 text-sm font-bold text-white" style={{ background: "var(--accent)" }}>
+                      New Session
+                    </Link>
+                    <button
+                      onClick={handleRetry}
+                      className="rounded-xl px-5 py-2 text-sm font-bold"
+                      style={{
+                        background: "var(--background)",
+                        border: "1px solid var(--card-border)",
+                        color: "var(--foreground)",
+                      }}
+                    >
+                      Retry Same Questions
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Stats Row ── */}
+          {!isLoading && !error && (
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <StatCard icon={<FiCheckCircle size={18} />} label="Correct" value={submitted ? correct : "—"} sub={submitted ? `${accuracy}% accuracy` : "Submit to see"} color="#22c55e" />
+              <StatCard icon={<FiXCircle size={18} />} label="Incorrect" value={submitted ? incorrect : "—"} color="#ef4444" />
+              <StatCard icon={<FiTarget size={18} />} label="Answered" value={`${answered}/${questions.length}`} sub={`${unanswered} remaining`} color="var(--accent)" />
+              <StatCard icon={<FiBookmark size={18} />} label="Marked" value={marked} sub="for review" color="#f59e0b" />
+            </div>
+          )}
+
+          {/* ── Timer Bar ── */}
+          {!isLoading && !error && (
+            <div
+              className="mb-6 flex flex-col items-start justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center"
+              style={{
+                background: "var(--card)",
+                border: "1px solid var(--card-border)",
+              }}
+            >
+              <div className="flex items-center gap-2 font-mono text-lg font-bold" style={{ color: "var(--foreground)" }}>
+                <FiClock size={18} style={{ color: "var(--accent)" }} />
+                {formatTime(timer)}
+                {isTimerRunning && <span className="pulse-dot ml-1 h-2 w-2 rounded-full" style={{ background: "var(--accent)" }} />}
+              </div>
+
+              {/* Question Navigator */}
+              <div className="flex flex-wrap gap-1.5">
+                {questions.map((q, i) => {
+                  const isAnswered = selectedAnswers[i] !== null
+                  const isCorrectAnswer = submitted && selectedAnswers[i] === q.correctAnswer
+                  const isWrong = submitted && isAnswered && selectedAnswers[i] !== q.correctAnswer
+                  const isMarked = markedForReview[i]
+
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => scrollToQuestion(i)}
+                      className="relative flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold transition-all duration-150 hover:scale-110"
+                      style={{
+                        background: isCorrectAnswer ? "#22c55e" : isWrong ? "#ef4444" : isAnswered ? "var(--accent)" : "var(--background)",
+                        color: isAnswered || isCorrectAnswer || isWrong ? "white" : "var(--muted)",
+                        border: `1.5px solid ${isCorrectAnswer ? "#22c55e" : isWrong ? "#ef4444" : isAnswered ? "var(--accent)" : "var(--card-border)"}`,
+                      }}
+                      title={`Question ${i + 1}${isMarked ? " (marked)" : ""}`}
+                    >
+                      {i + 1}
+                      {isMarked && <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-400" />}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex gap-2">
+                {!submitted && (
+                  <>
+                    {!isTimerRunning ? (
+                      <button onClick={startTimer} className="flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-white" style={{ background: "var(--accent)" }}>
+                        <FiPlay size={13} /> Resume
+                      </button>
+                    ) : (
+                      <button onClick={pauseTimer} className="flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-white" style={{ background: "#f59e0b" }}>
+                        <FiPause size={13} /> Pause
+                      </button>
+                    )}
+                    <button
+                      onClick={resetTimer}
+                      className="flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium"
+                      style={{
+                        background: "var(--card)",
+                        border: "1px solid var(--card-border)",
+                        color: "var(--muted)",
+                      }}
+                    >
+                      <FiRotateCcw size={13} />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── Progress Bar ── */}
+          {!isLoading && !error && !submitted && (
+            <div className="mb-6">
+              <div className="mb-1.5 flex justify-between text-xs font-semibold" style={{ color: "var(--muted)" }}>
+                <span>Progress</span>
+                <span>
+                  {answered}/{questions.length} answered
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full" style={{ background: "var(--card-border)" }}>
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${(answered / questions.length) * 100}%`,
+                    background: "linear-gradient(90deg, var(--accent), #3b82f6)",
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ── Tabs ── */}
+          {!isLoading && !error && (
+            <div
+              className="mb-5 flex gap-1 rounded-xl p-1"
+              style={{
+                background: "var(--card)",
+                border: "1px solid var(--card-border)",
+              }}
+            >
+              {[
+                { id: "all", label: `All (${questions.length})` },
+                { id: "answered", label: `Answered (${answered})` },
+                { id: "unanswered", label: `Unanswered (${unanswered})` },
+                { id: "review", label: `Marked (${marked})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className="flex-1 rounded-lg py-2 text-[11px] font-semibold transition-all duration-200 sm:text-sm"
+                  style={{
+                    background: activeTab === tab.id ? "var(--accent)" : "transparent",
+                    color: activeTab === tab.id ? "white" : "var(--muted)",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* ── Questions ── */}
+          {isLoading ? (
+            <Loading message="AI is crafting your questions..." />
+          ) : error ? (
+            <div className="flex flex-col items-center gap-3 rounded-2xl p-10 text-center" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+              <FiAlertCircle size={40} style={{ color: "#ef4444" }} />
+              <p className="font-bold" style={{ color: "var(--foreground)" }}>
+                Something went wrong
+              </p>
+              <p className="text-sm" style={{ color: "var(--muted)" }}>
+                {error}
+              </p>
+              <Link href="/" className="mt-2 rounded-lg px-5 py-2 text-sm font-semibold text-white" style={{ background: "var(--accent)" }}>
+                Try Again
+              </Link>
+            </div>
+          ) : filteredQuestions.length === 0 ? (
+            <div className="rounded-2xl p-10 text-center" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+              <p style={{ color: "var(--muted)" }}>No questions match this filter.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {filteredQuestions.map((q) => {
+                const i = q.originalIndex
+                const isMarked = markedForReview[i]
+                const isAnswered = selectedAnswers[i] !== null
+                const isCorrectAnswer = submitted && selectedAnswers[i] === q.correctAnswer
+                const isWrong = submitted && isAnswered && !isCorrectAnswer
+
+                return (
+                  <div
+                    key={i}
+                    ref={(el) => (questionRefs.current[i] = el)}
+                    className={`overflow-hidden rounded-2xl transition-all duration-300 ${isMarked ? "ring-2 ring-amber-400/40" : ""}`}
+                    style={{
+                      background: "var(--card)",
+                      border: `1px solid ${submitted ? (isCorrectAnswer ? "#22c55e40" : isWrong ? "#ef444440" : "var(--card-border)") : isMarked ? "#fbbf2480" : "var(--card-border)"}`,
+                    }}
+                  >
+                    {/* ── Question Header ── */}
+                    <div className="p-5 pb-2">
+                      <div className="mb-3 flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-xs font-black text-white"
+                            style={{
+                              background: submitted ? (isCorrectAnswer ? "#22c55e" : isWrong ? "#ef4444" : "var(--accent)") : "var(--accent)",
+                            }}
+                          >
+                            {i + 1}
+                          </span>
+                          {q.category && <Badge className="border border-blue-500/20 bg-blue-500/10 text-blue-600 capitalize">{q.category}</Badge>}
+                          {q.difficulty && difficultyConfig[q.difficulty?.toLowerCase()] && <Badge className={`border ${difficultyConfig[q.difficulty.toLowerCase()].classes} capitalize`}>{q.difficulty}</Badge>}
+                          {submitted && isCorrectAnswer && <Badge className="border border-green-500/20 bg-green-500/10 text-green-600">✓ Correct</Badge>}
+                          {submitted && isWrong && <Badge className="border border-red-500/20 bg-red-500/10 text-red-600">✗ Wrong</Badge>}
+                        </div>
+
+                        {!submitted && (
+                          <button
+                            onClick={() => toggleMark(i)}
+                            title={isMarked ? "Unmark" : "Mark for review"}
+                            className="shrink-0 rounded-full p-2 transition-all"
+                            style={{
+                              background: isMarked ? "#fbbf2420" : "var(--background)",
+                              color: isMarked ? "#f59e0b" : "var(--muted)",
+                            }}
+                          >
+                            <FiBookmark size={15} fill={isMarked ? "#f59e0b" : "none"} />
+                          </button>
+                        )}
+                      </div>
+
+                      <p className="text-sm leading-relaxed font-medium sm:text-base" style={{ color: "var(--foreground)" }}>
+                        {q.question}
+                      </p>
                     </div>
-               </div>
-          </>
-     );
-};
 
-export default QuestionsPage;
+                    {/* ── Options ── */}
+                    <div className="px-5 pb-2">
+                      <div className="flex flex-col gap-2">
+                        {q.options?.map((option, optIdx) => {
+                          const style = getOptionStyle(i, option, q)
+                          const icon = getOptionIcon(i, option, q)
+                          const isSelected = selectedAnswers[i] === option
+
+                          return (
+                            <button
+                              key={optIdx}
+                              type="button"
+                              onClick={() => selectAnswer(i, option)}
+                              disabled={submitted}
+                              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition-all duration-200 ${!submitted ? "cursor-pointer hover:scale-[1.01]" : "cursor-default"}`}
+                              style={{
+                                ...style,
+                                transition: "all 0.2s ease",
+                              }}
+                            >
+                              {/* Letter badge */}
+                              <span
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
+                                style={{
+                                  background: isSelected && !submitted ? "rgba(255,255,255,0.25)" : submitted && option === q.correctAnswer ? "#22c55e20" : "var(--card)",
+                                  color: isSelected && !submitted ? "white" : "inherit",
+                                }}
+                              >
+                                {OPTION_LETTERS[optIdx]}
+                              </span>
+
+                              <span className="flex-1">{option}</span>
+
+                              {icon && <span className="shrink-0">{icon}</span>}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* ── Explanation (shown after submit) ── */}
+                    {submitted && q.explanation && (
+                      <div
+                        className="mx-5 mt-1 mb-3 rounded-xl p-4"
+                        style={{
+                          background: isCorrectAnswer ? "rgba(34,197,94,0.06)" : "rgba(59,130,246,0.06)",
+                          border: `1px solid ${isCorrectAnswer ? "#22c55e20" : "#3b82f620"}`,
+                        }}
+                      >
+                        <div className="mb-1 flex items-center gap-1.5">
+                          <FiEye size={12} style={{ color: "var(--accent)" }} />
+                          <span className="text-[11px] font-bold tracking-wider uppercase" style={{ color: "var(--accent)" }}>
+                            Explanation
+                          </span>
+                        </div>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--foreground)" }}>
+                          {q.explanation}
+                        </p>
+
+                        {/* Show correct answer explicitly if user got it wrong */}
+                        {isWrong && (
+                          <div className="mt-3 flex items-center gap-2 rounded-lg p-2.5" style={{ background: "#22c55e10", border: "1px solid #22c55e30" }}>
+                            <FiCheckCircle size={14} className="shrink-0 text-green-500" />
+                            <span className="text-xs font-semibold" style={{ color: "#22c55e" }}>
+                              Correct answer: {q.correctAnswer}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ── Notes (collapsible) ── */}
+                    <div className="border-t px-5 py-3" style={{ borderColor: "var(--card-border)" }}>
+                      <button onClick={() => toggleNoteExpand(i)} className="flex w-full items-center justify-between text-xs font-semibold" style={{ color: "var(--muted)" }}>
+                        <span className="flex items-center gap-1.5">
+                          <FiEdit3 size={11} />
+                          Notes
+                          {notes[i] && <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent)" }} />}
+                        </span>
+                        {expandedNotes[i] ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+                      </button>
+
+                      {expandedNotes[i] && <textarea value={notes[i] || ""} onChange={(e) => updateNote(i, e.target.value)} placeholder="Jot down key takeaways..." rows={2} className="input-field mt-2 resize-none text-xs" style={{ minHeight: "60px" }} />}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* ── Submit Button ── */}
+          {!isLoading && !error && questions.length > 0 && !submitted && (
+            <div className="mt-8 flex flex-col gap-3">
+              {/* Warning if unanswered */}
+              {unanswered > 0 && (
+                <p className="text-center text-xs font-medium" style={{ color: "#f59e0b" }}>
+                  ⚠ You have {unanswered} unanswered question{unanswered > 1 ? "s" : ""}
+                </p>
+              )}
+              <button
+                onClick={handleSubmit}
+                disabled={answered === 0}
+                className="w-full rounded-xl py-3.5 text-sm font-bold text-white transition-all hover:scale-[1.005] disabled:cursor-not-allowed disabled:opacity-40"
+                style={{
+                  background: answered === 0 ? "var(--muted)" : "linear-gradient(135deg, #22c55e, #16a34a)",
+                  boxShadow: answered === 0 ? "none" : "0 4px 24px rgba(34,197,94,0.3)",
+                }}
+              >
+                <FiCheckCircle className="mr-2 inline-block" size={16} />
+                {answered === questions.length ? "Submit All Answers" : `Submit ${answered} of ${questions.length} Answers`}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
