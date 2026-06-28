@@ -13,7 +13,6 @@ const eslintConfig = [
   ...compat.extends("next/core-web-vitals"),
   {
     rules: {
-      "@typescript-eslint/no-explicit-any": "off",
       "no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
       "no-empty": ["warn", { allowEmptyCatch: true }],
       "react-hooks/exhaustive-deps": "warn",
