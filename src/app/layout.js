@@ -9,7 +9,7 @@ const lato = Lato({
 })
 
 export const metadata = {
-  metadataBase: new URL("https://tech-interview-steel.vercel.app/"),
+  metadataBase: new URL("https://tipprep.vercel.app/"),
   title: {
     default: "Tech Interview Prep — AI-Powered Interview Training",
     template: "%s | Tech Interview Prep",
