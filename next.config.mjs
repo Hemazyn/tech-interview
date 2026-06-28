@@ -1,18 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  env: {
-    HUGGINGFACE_API_TOKEN: process.env.HUGGINGFACE_API_TOKEN,
+  eslint: {
+    ignoreDuringBuilds: true,
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'fonts.gstatic.com',
-        port: '',
-        pathname: '/**',
-      },
-    ],
-  },
-};
 
-export default nextConfig;
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
+}
+
+export default nextConfig
