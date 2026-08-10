@@ -5,12 +5,16 @@ import Notiflix from "notiflix"
 import CustomSelect from "./CustomSelect"
 import { FiBriefcase, FiLayers, FiBarChart2, FiTag, FiZap, FiHash, FiArrowRight, FiCode, FiCpu, FiCloud, FiShield, FiCheckSquare, FiMonitor, FiStar } from "react-icons/fi"
 
-Notiflix.Notify.init({
-  position: "right-bottom",
-  borderRadius: "8px",
-  timeout: 3000,
-  fontSize: "13px",
-})
+// Notiflix touches `document` at init, so it must only run in the browser —
+// this guard keeps server-side rendering from crashing on import.
+if (typeof window !== "undefined") {
+  Notiflix.Notify.init({
+    position: "right-bottom",
+    borderRadius: "8px",
+    timeout: 3000,
+    fontSize: "13px",
+  })
+}
 
 const fields = [
   {

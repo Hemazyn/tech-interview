@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ThemeSwitcher } from "@/components"
 import { useState, useEffect } from "react"
-import { FiZap, FiGrid, FiHome } from "react-icons/fi"
+import { FiZap, FiGrid, FiHome, FiBookOpen } from "react-icons/fi"
 
 const Header = () => {
   const [scrolled, setScrolled] = useState(false)
@@ -67,6 +67,18 @@ const Header = () => {
             }}
           >
             <FiGrid size={13} /> Dashboard
+          </Link>
+
+          <Link
+            href="/resources"
+            className={`hidden items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:flex ${pathname === "/resources" ? "text-white" : ""}`}
+            style={{
+              background: pathname === "/resources" ? "var(--accent)" : "var(--card)",
+              color: pathname === "/resources" ? "white" : "var(--muted)",
+              border: "1px solid var(--card-border)",
+            }}
+          >
+            <FiBookOpen size={13} /> Resources
           </Link>
 
           <ThemeSwitcher />

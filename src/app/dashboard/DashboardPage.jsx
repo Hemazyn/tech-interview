@@ -38,14 +38,12 @@ export default function DashboardPage() {
   const [streaks, setStreaks] = useState(null)
   const [stats, setStats] = useState(null)
   const [activeTab, setActiveTab] = useState("overview")
-  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     setSessions(getSessions())
     setBookmarks(getBookmarks())
     setStreaks(getStreaks())
     setStats(getAggregateStats())
-    setMounted(true)
   }, [])
 
   const handleDeleteSession = (id) => {
@@ -65,8 +63,6 @@ export default function DashboardPage() {
     setSessions([])
     setStats(getAggregateStats())
   }
-
-  if (!mounted) return null
 
   const tabs = [
     { id: "overview", label: "Overview", icon: <FiActivity size={15} /> },
