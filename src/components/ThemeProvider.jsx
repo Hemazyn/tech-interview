@@ -10,17 +10,18 @@ const ThemeContext = createContext({
 export const ThemeProvider = ({ children }) => {
   const [theme, setThemeState] = useState("system")
   const [resolvedTheme, setResolvedTheme] = useState("light")
-  const [mounted, setMounted] = useState(false)
 
+  // Load the persisted preference after hydration. Children always render so
+  // server-rendered HTML stays fully indexable (no client-only shell).
   useEffect(() => {
     const stored = localStorage.getItem("theme") || "system"
     setThemeState(stored)
-    setMounted(true)
   }, [])
 
+  // Apply the resolved theme to <html> after mount / on change.
+  // A tiny inline boot script in the root layout pre-applies the class
+  // before first paint to avoid a flash of the wrong theme.
   useEffect(() => {
-    if (!mounted) return
-
     const root = document.documentElement
 
     const applyTheme = (t) => {
@@ -39,17 +40,15 @@ export const ThemeProvider = ({ children }) => {
       const handler = (e) => applyTheme(e.matches ? "dark" : "light")
       mq.addEventListener("change", handler)
       return () => mq.removeEventListener("change", handler)
-    } else {
-      applyTheme(theme)
     }
-  }, [theme, mounted])
+
+    applyTheme(theme)
+  }, [theme])
 
   const setTheme = (t) => {
     setThemeState(t)
     localStorage.setItem("theme", t)
   }
-
-  if (!mounted) return null
 
   return <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>{children}</ThemeContext.Provider>
 }
