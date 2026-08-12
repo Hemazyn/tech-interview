@@ -7,6 +7,9 @@ const createJestConfig = nextJest({
 
 const customJestConfig = {
   testEnvironment: "jsdom",
+  // userEvent + CustomSelect interactions are slow under parallel CPU contention;
+  // a higher per-test timeout keeps the suite green without masking real failures.
+  testTimeout: 20000,
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",

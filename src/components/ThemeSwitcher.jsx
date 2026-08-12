@@ -3,7 +3,7 @@ import { useTheme } from "@/components/ThemeProvider"
 import { GrSystem } from "react-icons/gr"
 import { LuMoonStar, LuSunMoon } from "react-icons/lu"
 
-const ThemeSwitcher = () => {
+const ThemeSwitcher = ({ compact = false }) => {
   const { theme, setTheme } = useTheme()
 
   const buttons = [
@@ -36,9 +36,10 @@ const ThemeSwitcher = () => {
       }}
     >
       {buttons.map(({ value, icon, title, active }) => (
-        <button key={value} onClick={() => setTheme(value)} title={title} className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${theme === value ? active : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}>
+        <button key={value} onClick={() => setTheme(value)} title={title} className={`flex cursor-pointer items-center gap-1.5 rounded-full ${compact ? "px-2.5" : "px-3"} py-1.5 text-xs font-medium transition-all duration-200 ${theme === value ? active : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}>
           {icon}
-          <span className="hidden sm:inline">{title}</span>
+          {/* Labels are hidden when compact (sidebar) so the switcher never overflows the rail */}
+          <span className={compact ? "hidden" : "hidden sm:inline"}>{title}</span>
         </button>
       ))}
     </div>

@@ -1,9 +1,9 @@
 "use client"
 import { useState, useEffect } from "react"
-import { Header } from "@/components"
+import { Header, DailyBriefingCard, WeeklyPlanCard } from "@/components"
 import { getSessions, getBookmarks, getStreaks, getAggregateStats, deleteSession, removeBookmark, clearSessions } from "@/lib/storage"
 import Link from "next/link"
-import { FiTarget, FiAward, FiClock, FiBookmark, FiTrash2, FiTrendingUp, FiTrendingDown, FiZap, FiCalendar, FiList, FiRefreshCw, FiArrowRight, FiStar, FiActivity, FiAlertCircle } from "react-icons/fi"
+import { FiTarget, FiAward, FiClock, FiBookmark, FiTrash2, FiTrendingUp, FiTrendingDown, FiZap, FiCalendar, FiList, FiRefreshCw, FiArrowRight, FiStar, FiActivity, FiAlertCircle, FiCrosshair } from "react-icons/fi"
 
 const SectionTitle = ({ icon, title, action }) => (
   <div className="mb-4 flex items-center justify-between">
@@ -73,8 +73,8 @@ export default function DashboardPage() {
   return (
     <>
       <Header />
-      <div className="min-h-screen w-full pt-16" style={{ background: "var(--background)" }}>
-        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="page-shell">
+        <div className="page-container">
           {/* ── Page Header ── */}
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -82,12 +82,17 @@ export default function DashboardPage() {
                 Your Dashboard
               </h1>
               <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
-                Track your progress, history, and saved questions.
+                Track your progress, history, saved questions — plus your daily company heads-up and weekly practice plan.
               </p>
             </div>
-            <Link href="/" className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, var(--accent), #3b82f6)" }}>
-              <FiZap size={15} /> New Session
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link href="/match" className="flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-transform hover:scale-105" style={{ background: "linear-gradient(135deg, #8b5cf6, var(--accent))" }}>
+                <FiCrosshair size={15} /> Job Match
+              </Link>
+              <Link href="/" className="flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-transform hover:scale-105" style={{ background: "linear-gradient(135deg, var(--accent), #3b82f6)" }}>
+                <FiZap size={15} /> New Session
+              </Link>
+            </div>
           </div>
 
           {/* ── Streak + Quick Stats ── */}
@@ -146,6 +151,12 @@ export default function DashboardPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* ── Daily Briefing + Weekly Plan ── */}
+          <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <DailyBriefingCard />
+            <WeeklyPlanCard />
           </div>
 
           {/* ── Tabs ── */}

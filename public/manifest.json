@@ -1,34 +1,50 @@
 {
-  "name": "Tech Interview Prep",
-  "short_name": "TIP",
-  "description": "AI-powered tech interview training",
+  "name": "Prepio — AI Interview Prep & Job Match",
+  "short_name": "Prepio",
+  "description": "AI-powered interview training: generate tailored questions, practice with a mock interviewer, analyze job descriptions against your resume, and export a tailored CV.",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#0a0f1e",
   "theme_color": "#14b8a6",
-  "orientation": "portrait-primary",
+  "orientation": "any",
+  "lang": "en",
+  "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "/tip.png",
+      "src": "/icons/prepio-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "maskable any"
+      "purpose": "any"
     },
     {
-      "src": "/tip.png",
+      "src": "/icons/prepio-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable any"
-    }
-  ],
-  "screenshots": [
+      "purpose": "any"
+    },
     {
-      "src": "/screenshot-home.png",
-      "sizes": "1280x720",
+      "src": "/icons/prepio-512.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "form_factor": "wide"
+      "purpose": "maskable"
     }
   ],
-  "categories": ["education", "productivity"],
-  "lang": "en"
+  "shortcuts": [
+    {
+      "name": "Analyze a Job",
+      "short_name": "Job Match",
+      "description": "Paste a job description and see your match score",
+      "url": "/match",
+      "icons": [{ "src": "/icons/prepio-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "My Resume",
+      "short_name": "Resume",
+      "description": "Upload or edit your resume profile",
+      "url": "/profile",
+      "icons": [{ "src": "/icons/prepio-192.png", "sizes": "192x192" }]
+    }
+  ]
 }

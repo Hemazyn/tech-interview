@@ -64,7 +64,7 @@ describe("Form", () => {
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
-        "/questions?role=Frontend%20Developer&field=software%26development&experience=junior&category=technical&difficulty=easy&numQuestions=10"
+        "/questions?role=Frontend%20Developer&field=software%26development&experience=junior&category=technical&difficulty=easy&numQuestions=15"
       )
     })
   })

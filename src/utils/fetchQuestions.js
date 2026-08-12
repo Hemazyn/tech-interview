@@ -1,4 +1,4 @@
-export async function fetchQuestions({ role, field, experience, category, difficulty, numQuestions }) {
+export async function fetchQuestions({ role, field, experience, category, difficulty, numQuestions, company }) {
   const query = new URLSearchParams({
     role,
     field,
@@ -7,6 +7,7 @@ export async function fetchQuestions({ role, field, experience, category, diffic
     difficulty,
     numQuestions: numQuestions.toString(),
   })
+  if (company) query.set("company", company)
 
   const response = await fetch(`/api/generateQuestions?${query.toString()}`)
 
