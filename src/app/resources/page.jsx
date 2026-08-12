@@ -20,7 +20,7 @@ export const metadata = {
     canonical: "/resources",
   },
   openGraph: {
-    title: "Interview Prep Resources | Tech Interview Prep",
+    title: "Interview Prep Resources | Prepio",
     description: "Curated practice platforms, system design guides, and career links to interview at top-tier tech companies.",
     url: "https://tipprep.vercel.app/resources",
   },
@@ -280,25 +280,25 @@ export default function ResourcesPage() {
   return (
     <>
       <Header />
-      <div className="min-h-screen w-full pt-16" style={{ background: "var(--background)" }}>
-        <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="page-shell">
+        <div className="page-container">
           {/* ── Page Header ── */}
-          <div className="animate-fadeInUp mb-10 flex flex-col items-center gap-4 text-center">
+          <div className="animate-fadeInUp mb-10 flex flex-col items-start gap-3">
             <div
-              className="flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide uppercase"
+              className="flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide uppercase"
               style={{
                 background: "var(--accent-light)",
                 color: "var(--accent)",
                 border: "1px solid var(--accent)",
               }}
             >
-              <FiBookOpen size={12} />
-              Curated Learning Hub
+              <FiBookOpen size={11} />
+              Resources
             </div>
-            <h1 className="max-w-2xl text-3xl font-black tracking-tight sm:text-4xl" style={{ color: "var(--foreground)" }}>
-              Resources to Interview at <span className="gradient-text">MAMAA &amp; MANGOS</span> Level
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: "var(--foreground)" }}>
+              Interview Prep Resources
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed sm:text-base" style={{ color: "var(--muted)" }}>
+            <p className="max-w-2xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               Hand-picked practice platforms, system design guides, frontend deep dives, and behavioral frameworks —
               plus direct links to the careers pages of the companies setting the bar for engineering hiring.
             </p>

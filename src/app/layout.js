@@ -1,6 +1,6 @@
 import { Lato } from "next/font/google"
 import "./globals.css"
-import { ThemeProvider } from "@/components/ThemeProvider"
+import { ThemeProvider, PWAInstaller } from "@/components"
 import JsonLd from "@/components/JsonLd"
 
 const lato = Lato({
@@ -12,36 +12,55 @@ const lato = Lato({
 export const metadata = {
   metadataBase: new URL("https://tipprep.vercel.app/"),
   title: {
-    default: "Tech Interview Prep — AI-Powered Interview Training",
-    template: "%s | Tech Interview Prep",
+    default: "Prepio — AI Interview Prep & Job Match",
+    template: "%s | Prepio",
   },
-  description: "Prepare for any tech interview with AI-generated, role-specific questions. Supports all levels, fields, and difficulty — with scoring, timer, and progress tracking.",
-  keywords: ["tech interview", "interview prep", "coding interview", "software engineer interview", "AI interview questions", "frontend interview", "backend interview", "system design", "behavioral interview"],
+  description:
+    "Prepio is your AI interview copilot: generate role-specific practice questions, mock interviews with an AI interviewer, job-description match analysis against your resume, and exportable tailored CVs in PDF or DOCX.",
+  keywords: [
+    "tech interview",
+    "interview prep",
+    "AI mock interview",
+    "coding interview",
+    "job match",
+    "resume analyzer",
+    "tailored CV",
+    "software engineer interview",
+    "frontend interview",
+    "backend interview",
+    "system design",
+    "behavioral interview",
+    "PWA",
+  ],
   authors: [{ name: "Emmanuel Tofunmi", url: "https://github.com/Hemazyn" }],
   creator: "Emmanuel Tofunmi",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Tech Interview Prep — AI-Powered Interview Training",
-    description: "AI-generated interview questions for any tech role, field, or experience level.",
+    title: "Prepio — AI Interview Prep & Job Match",
+    description: "AI-powered interview training with job-match analysis and exportable tailored CVs.",
     url: "https://tipprep.vercel.app/",
-    siteName: "Tech Interview Prep",
+    siteName: "Prepio",
     type: "website",
     locale: "en_US",
-    images: [{ url: "/tip.png", alt: "Tech Interview Prep" }],
+    images: [{ url: "/icons/prepio-512.png", alt: "Prepio" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tech Interview Prep",
+    title: "Prepio",
     description: "AI-powered tech interview training platform",
-    images: ["/tip.png"],
+    images: ["/icons/prepio-512.png"],
     creator: "@Hemazyn",
   },
   manifest: "/manifest.json",
   icons: {
-    icon: "/tip.png",
-    apple: "/tip.png",
+    icon: [
+      { url: "/brand/prepio-mark.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/prepio-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
   },
   robots: {
     index: true,
@@ -66,16 +85,16 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "WebSite",
-      name: "Tech Interview Prep",
+      name: "Prepio",
       url: "https://tipprep.vercel.app/",
-      description: "AI-powered technical interview preparation with role-specific questions, scoring, and progress tracking.",
+      description: "AI-powered technical interview preparation with role-specific questions, mock interviews, and job-match analysis.",
       inLanguage: "en-US",
     },
     {
       "@type": "Organization",
-      name: "Tech Interview Prep",
+      name: "Prepio",
       url: "https://tipprep.vercel.app/",
-      logo: "https://tipprep.vercel.app/tip.png",
+      logo: "https://tipprep.vercel.app/icons/prepio-512.png",
       founder: { "@type": "Person", name: "Emmanuel Tofunmi" },
     },
   ],
@@ -96,6 +115,7 @@ export default function RootLayout({ children }) {
         </a>
         <ThemeProvider>
           <main id="main-content">{children}</main>
+          <PWAInstaller />
         </ThemeProvider>
         <JsonLd data={jsonLd} />
       </body>

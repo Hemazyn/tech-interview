@@ -65,9 +65,9 @@ export const isBookmarked = (question) => {
 
 export const getPreferences = () => {
   try {
-    return JSON.parse(localStorage.getItem(KEYS.PREFERENCES) || '{"defaultNumQuestions":10,"defaultDifficulty":"medium","soundEnabled":true}')
+    return JSON.parse(localStorage.getItem(KEYS.PREFERENCES) || '{"defaultNumQuestions":10,"defaultDifficulty":"medium","soundEnabled":true,"targetCompanies":[]}')
   } catch {
-    return { defaultNumQuestions: 10, defaultDifficulty: "medium", soundEnabled: true }
+    return { defaultNumQuestions: 10, defaultDifficulty: "medium", soundEnabled: true, targetCompanies: [] }
   }
 }
 

@@ -7,7 +7,7 @@ const ShareModal = ({ isOpen, onClose, sessionData }) => {
 
   if (!isOpen) return null
 
-  const shareText = `🎯 Just completed a ${sessionData?.role} interview prep session on Tech Interview Prep!\n\n✅ Score: ${sessionData?.accuracy}% (${sessionData?.correct}/${sessionData?.totalQuestions})\n📚 Field: ${sessionData?.field}\n⚡ Difficulty: ${sessionData?.difficulty}\n\nPractice here:`
+  const shareText = `🎯 Just completed a ${sessionData?.role} interview prep session on Prepio!\n\n✅ Score: ${sessionData?.accuracy}% (${sessionData?.correct}/${sessionData?.totalQuestions})\n📚 Field: ${sessionData?.field}\n⚡ Difficulty: ${sessionData?.difficulty}\n\nPractice here:`
   const shareUrl = typeof window !== "undefined" ? window.location.origin : ""
 
   const handleCopy = async () => {

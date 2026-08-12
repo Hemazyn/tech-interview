@@ -3,13 +3,14 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Notiflix from "notiflix"
 import CustomSelect from "./CustomSelect"
-import { FiBriefcase, FiLayers, FiBarChart2, FiTag, FiZap, FiHash, FiArrowRight, FiCode, FiCpu, FiCloud, FiShield, FiCheckSquare, FiMonitor, FiStar } from "react-icons/fi"
+import { companyOptions } from "@/lib/companies"
+import { FiBriefcase, FiLayers, FiBarChart2, FiTag, FiZap, FiHash, FiArrowRight, FiCode, FiCpu, FiCloud, FiShield, FiCheckSquare, FiMonitor, FiStar, FiCrosshair } from "react-icons/fi"
 
 // Notiflix touches `document` at init, so it must only run in the browser —
 // this guard keeps server-side rendering from crashing on import.
 if (typeof window !== "undefined") {
   Notiflix.Notify.init({
-    position: "right-bottom",
+    position: "right-top",
     borderRadius: "8px",
     timeout: 3000,
     fontSize: "13px",
@@ -123,9 +124,10 @@ export default function Form() {
     role: "",
     field: "",
     experience: "",
-    numQuestions: 10,
+    numQuestions: 15,
     category: "",
     difficulty: "",
+    company: "",
   })
 
   const handleChange = (e) => {
@@ -138,7 +140,7 @@ export default function Form() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const { role, field, experience, category, difficulty, numQuestions } = formData
+    const { role, field, experience, category, difficulty, numQuestions, company } = formData
 
     if (!role || !field || !experience || !category || !difficulty || !numQuestions) {
       Notiflix.Notify.failure("Please fill in all fields before continuing.")
@@ -148,7 +150,8 @@ export default function Form() {
     setIsSubmitting(true)
     await new Promise((r) => setTimeout(r, 500))
 
-    router.push(`/questions?role=${encodeURIComponent(role)}&field=${encodeURIComponent(field)}&experience=${experience}&category=${category}&difficulty=${difficulty}&numQuestions=${numQuestions}`)
+    const companyParam = company ? `&company=${encodeURIComponent(company)}` : ""
+    router.push(`/questions?role=${encodeURIComponent(role)}&field=${encodeURIComponent(field)}&experience=${experience}&category=${category}&difficulty=${difficulty}&numQuestions=${numQuestions}${companyParam}`)
   }
 
   return (
@@ -201,6 +204,11 @@ export default function Form() {
         {/* Technical Field */}
         <FieldWrapper icon={<FiLayers size={12} />} label="Technical Field">
           <CustomSelect name="field" value={formData.field} onChange={handleChange} options={fields} placeholder="Choose your domain..." icon={<FiLayers size={13} />} />
+        </FieldWrapper>
+
+        {/* Company Focus (optional) */}
+        <FieldWrapper icon={<FiCrosshair size={12} />} label="Company Focus" hint="Optional">
+          <CustomSelect name="company" value={formData.company} onChange={handleChange} options={[{ value: "", label: "No specific company", description: "Generic interview style" }, ...companyOptions]} placeholder="Target company..." icon={<FiCrosshair size={13} />} />
         </FieldWrapper>
 
         {/* Two columns */}

@@ -89,7 +89,7 @@ describe("storage — preferences", () => {
   })
 
   it("returns defaults when nothing is stored", () => {
-    expect(getPreferences()).toEqual({ defaultNumQuestions: 10, defaultDifficulty: "medium", soundEnabled: true })
+    expect(getPreferences()).toEqual({ defaultNumQuestions: 10, defaultDifficulty: "medium", soundEnabled: true, targetCompanies: [] })
   })
 
   it("merges saved preferences over defaults", () => {

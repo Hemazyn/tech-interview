@@ -312,8 +312,8 @@ export default function QuestionsPage() {
   return (
     <>
       <Header />
-      <div className="min-h-screen w-full pt-16" style={{ background: "var(--background)" }}>
-        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="page-shell">
+        <div className="page-container">
           {/* ── Top Bar ── */}
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
