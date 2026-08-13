@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf"
 import { letterParagraphs } from "./letter"
+import { downloadBlob } from "./downloadBlob"
 
 const TEAL = [13, 148, 136]
 const SLATE = [51, 65, 85]
@@ -162,14 +163,14 @@ function renderCvBody(doc, cv) {
 }
 
 /** Render a CV object to a clean, printable A4 PDF (tailored resume). */
-export function exportResumePdf(cv, filename) {
+export async function exportResumePdf(cv, filename) {
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   renderCvBody(doc, cv)
-  doc.save(filename)
+  await downloadBlob(doc.output("blob"), filename)
 }
 
 /** Render a standalone, application-ready cover letter PDF. */
-export function exportCvPdf(cv, filename) {
+export async function exportCvPdf(cv, filename) {
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
@@ -211,11 +212,11 @@ export function exportCvPdf(cv, filename) {
     y += block
   })
 
-  doc.save(filename)
+  await downloadBlob(doc.output("blob"), filename)
 }
 
 /** Export a list of interview questions as a study sheet PDF. */
-export function exportStudySheetPdf({ jobTitle, company, questions }, filename) {
+export async function exportStudySheetPdf({ jobTitle, company, questions }, filename) {
   const doc = new jsPDF({ unit: "pt", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
@@ -267,5 +268,5 @@ export function exportStudySheetPdf({ jobTitle, company, questions }, filename) 
     }
   })
 
-  doc.save(filename)
+  await downloadBlob(doc.output("blob"), filename)
 }

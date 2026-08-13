@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { runJsonAI } from "@/lib/ai"
 import { normalizeResume } from "@/lib/resume"
+import { basicParseResume } from "@/lib/basicResumeParser"
 
 export const maxDuration = 60
 
@@ -42,6 +43,9 @@ export async function POST(req) {
     return NextResponse.json({ resume })
   } catch (error) {
     console.error("parseResume error:", error)
-    return NextResponse.json({ error: error.message || "Failed to parse resume. Please try pasting your resume as text instead." }, { status: 500 })
+    // Graceful fallback: return a rough heuristic structure so mobile users
+    // are never blocked when the AI endpoint is flaky or unreachable.
+    const resume = normalizeResume(basicParseResume(rawText))
+    return NextResponse.json({ resume, fallback: true })
   }
 }

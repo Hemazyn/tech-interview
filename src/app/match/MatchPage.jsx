@@ -1,6 +1,6 @@
 "use client"
 import { useState, useEffect, useMemo } from "react"
-import { Header, Loading } from "@/components"
+import { Header, Loading, CollapsibleSection } from "@/components"
 import Link from "next/link"
 import Notiflix from "notiflix"
 import { getResume, getResumeRawText, hasResume, EMPTY_RESUME } from "@/lib/resume"
@@ -58,6 +58,32 @@ const VerdictBadge = ({ score }) => {
     <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ background: `${config.color}18`, color: config.color, border: `1px solid ${config.color}40` }}>
       {config.label}
     </span>
+  )
+}
+
+/* Small copy-to-clipboard button with a brief "Copied ✓" confirmation. */
+const CopyButton = ({ text, label = "Copy", className = "" }) => {
+  const [copied, setCopied] = useState(false)
+  const handleCopy = async () => {
+    if (!text) return
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      Notiflix.Notify.failure("Clipboard isn't available here — select the text manually.")
+    }
+  }
+  return (
+    <button
+      onClick={handleCopy}
+      title={label}
+      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors hover:opacity-90 ${className}`}
+      style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: copied ? "var(--accent)" : "var(--muted)" }}
+    >
+      {copied ? <FiCheckCircle size={12} /> : <FiCopy size={12} />}
+      {copied ? "Copied" : label}
+    </button>
   )
 }
 
@@ -185,10 +211,48 @@ export default function MatchPage() {
     return `${name}-${role}`
   }, [analysis])
 
+  /* Plain-text snapshot of the tailored resume — for the one-click copy button. */
+  const resumeCopyText = useMemo(() => {
+    if (!resumePayload) return ""
+    const p = resumePayload
+    return [
+      p.name,
+      p.title,
+      p.contact,
+      "PROFESSIONAL SUMMARY",
+      p.summary,
+      "SKILLS",
+      p.skills.join(", "),
+      "EXPERIENCE",
+      ...p.experience.map((e) => `${e.role || ""}${e.company ? ` — ${e.company}` : ""}${e.period ? ` (${e.period})` : ""}\n${(e.points || []).map((pt) => `• ${pt}`).join("\n")}`),
+      "EDUCATION",
+      ...p.education.map((e) => `${e.degree || ""}${e.school ? ` — ${e.school}` : ""}${e.period ? ` (${e.period})` : ""}`),
+      "PROJECTS",
+      ...p.projects.map((pr) => `${pr.name || ""}${pr.desc ? `: ${pr.desc}` : ""}`),
+      "CERTIFICATIONS",
+      ...p.certifications.map((c) => `${c.name || ""}${c.issuer ? ` — ${c.issuer}` : ""}${c.year ? ` (${c.year})` : ""}`),
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+  }, [resumePayload])
+
+  /* Plain-text snapshot of the tailored CV + cover letter. */
+  const cvCopyText = useMemo(() => {
+    if (!analysis?.tailoredCv) return ""
+    const c = analysis.tailoredCv
+    return [
+      c.profile && `CAREER PROFILE\n${c.profile}`,
+      c.coverLetter && `COVER LETTER\n${c.coverLetter}`,
+      c.highlights?.length && `CAREER HIGHLIGHTS\n${c.highlights.map((h) => `• ${h}`).join("\n")}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+  }, [analysis])
+
   const handleExportResumePdf = async () => {
     if (!resumePayload) return
     const { exportResumePdf } = await import("@/lib/exportPdf")
-    exportResumePdf(resumePayload, `${fileBase}-resume.pdf`)
+    await exportResumePdf(resumePayload, `${fileBase}-resume.pdf`)
     Notiflix.Notify.success("Tailored resume PDF downloaded 📄")
   }
   const handleExportResumeDocx = async () => {
@@ -200,7 +264,7 @@ export default function MatchPage() {
   const handleExportCvPdf = async () => {
     if (!cvPayload) return
     const { exportCvPdf } = await import("@/lib/exportPdf")
-    exportCvPdf(cvPayload, `${fileBase}-cover-letter.pdf`)
+    await exportCvPdf(cvPayload, `${fileBase}-cover-letter.pdf`)
     Notiflix.Notify.success("Cover letter PDF downloaded 📄")
   }
   const handleExportCvDocx = async () => {
@@ -212,7 +276,7 @@ export default function MatchPage() {
   const handleExportSheetPdf = async () => {
     if (!analysis) return
     const { exportStudySheetPdf } = await import("@/lib/exportPdf")
-    exportStudySheetPdf({ jobTitle: analysis.jobTitle, company: analysis.company || company, questions: analysis.questions }, `${fileBase}-questions.pdf`)
+    await exportStudySheetPdf({ jobTitle: analysis.jobTitle, company: analysis.company || company, questions: analysis.questions }, `${fileBase}-questions.pdf`)
   }
   const handleExportSheetDocx = async () => {
     if (!analysis) return
@@ -314,104 +378,112 @@ export default function MatchPage() {
           )}
 
           {/* Loading — centered overlay */}
-          {loading && <Loading message="Prepping your analysis — scoring the match, finding gaps, and drafting questions..." />}
+          {loading && <Loading message="Prepping your analysis…" />}
 
           {/* Results */}
           {!loading && analysis && (
-            <div className="animate-fadeInUp mt-8 flex flex-col gap-6">
+            <div className="animate-fadeInUp mt-8 flex flex-col gap-4">
               {/* Score banner */}
-              <div className="overflow-hidden rounded-2xl p-6 sm:p-8" style={{ background: "linear-gradient(135deg, rgba(20,184,166,0.06), rgba(59,130,246,0.04))", border: "1px solid var(--card-border)" }}>
+              <CollapsibleSection
+                icon={<FiCrosshair size={15} />}
+                title={analysis.jobTitle}
+                subtitle={`${analysis.company ? `${analysis.company} · ` : ""}${analysis.matchScore}% match`}
+                bodyStyle={{ background: "linear-gradient(135deg, rgba(20,184,166,0.06), rgba(59,130,246,0.04))" }}
+                actions={
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={handleSave} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105" style={{ background: "var(--accent)" }}>
+                      <FiSave size={12} /> {savedId ? "Saved ✓" : "Save"}
+                    </button>
+                    <Link href={`/interview?role=${encodeURIComponent(analysis.jobTitle)}&company=${encodeURIComponent(analysis.company || company)}`} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105" style={{ background: "#8b5cf6" }}>
+                      <FiMessageSquare size={12} /> Mock interview
+                    </Link>
+                  </div>
+                }
+              >
                 <div className="flex flex-col items-center gap-6 sm:flex-row">
                   <ScoreRing score={analysis.matchScore} />
                   <div className="flex-1 text-center sm:text-left">
-                    <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                      <h2 className="text-2xl font-black" style={{ color: "var(--foreground)" }}>
-                        {analysis.jobTitle}
-                      </h2>
-                      {analysis.company && (
-                        <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
-                          {analysis.company}
-                        </span>
-                      )}
-                    </div>
                     <VerdictBadge score={analysis.matchScore} />
                     <p className="mt-3 text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
                       {analysis.verdict}
                     </p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
-                      <button onClick={handleSave} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105" style={{ background: "var(--accent)" }}>
-                        <FiSave size={13} /> {savedId ? "Saved ✓" : "Save analysis"}
-                      </button>
-                      <Link href={`/interview?role=${encodeURIComponent(analysis.jobTitle)}&company=${encodeURIComponent(analysis.company || company)}`} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105" style={{ background: "#8b5cf6" }}>
-                        <FiMessageSquare size={13} /> Mock interview for this role
-                      </Link>
-                    </div>
                   </div>
                 </div>
-              </div>
+              </CollapsibleSection>
 
               {/* Strengths / Gaps */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                  <h3 className="mb-3 flex items-center gap-2 text-sm font-black" style={{ color: "var(--foreground)" }}>
-                    <FiTrendingUp size={15} className="text-green-500" /> Your Strengths
-                  </h3>
-                  <div className="flex flex-col gap-2.5">
-                    {analysis.strengths.map((s, i) => (
-                      <div key={i} className="flex items-start gap-2.5 rounded-xl p-3" style={{ background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.2)" }}>
-                        <FiCheckCircle size={14} className="mt-0.5 shrink-0 text-green-500" />
-                        <div>
-                          <p className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{s.title}</p>
-                          <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>{s.detail}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                  <h3 className="mb-3 flex items-center gap-2 text-sm font-black" style={{ color: "var(--foreground)" }}>
-                    <FiAlertTriangle size={15} className="text-amber-500" /> Gaps to Close
-                  </h3>
-                  <div className="flex flex-col gap-2.5">
-                    {analysis.gaps.map((g, i) => (
-                      <div key={i} className="flex items-start gap-2.5 rounded-xl p-3" style={{ background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.2)" }}>
-                        <FiXCircle size={14} className="mt-0.5 shrink-0 text-amber-500" />
-                        <div>
-                          <p className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{g.title}</p>
-                          <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>{g.detail}</p>
-                          {g.howToImprove && <p className="mt-1 text-[11px] leading-relaxed" style={{ color: "var(--accent)" }}>→ {g.howToImprove}</p>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Tailored Resume + Tailored CV exports */}
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                {/* ── Tailored Resume ── */}
-                <div className="rounded-2xl p-5 sm:p-6" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 className="flex items-center gap-2 text-base font-black" style={{ color: "var(--foreground)" }}>
-                      <FiUser size={16} style={{ color: "var(--accent)" }} /> Tailored Resume
+              <CollapsibleSection
+                icon={<FiLayers size={15} />}
+                title="Strengths & Gaps"
+                subtitle={`${analysis.strengths?.length || 0} strengths · ${analysis.gaps?.length || 0} gaps to close`}
+              >
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded-xl p-4" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-black" style={{ color: "var(--foreground)" }}>
+                      <FiTrendingUp size={15} className="text-green-500" /> Your Strengths
                     </h3>
-                    <div className="flex flex-wrap gap-2">
-                      <button onClick={handleExportResumePdf} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105" style={{ background: "#ef4444" }}>
-                        <FiDownload size={13} /> PDF
-                      </button>
-                      <button onClick={handleExportResumeDocx} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105" style={{ background: "#2563eb" }}>
-                        <FiDownload size={13} /> DOCX
-                      </button>
+                    <div className="flex flex-col gap-2.5">
+                      {analysis.strengths.map((s, i) => (
+                        <div key={i} className="flex items-start gap-2.5 rounded-xl p-3" style={{ background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.2)" }}>
+                          <FiCheckCircle size={14} className="mt-0.5 shrink-0 text-green-500" />
+                          <div>
+                            <p className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{s.title}</p>
+                            <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>{s.detail}</p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                  <div className="rounded-xl p-4" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-black" style={{ color: "var(--foreground)" }}>
+                      <FiAlertTriangle size={15} className="text-amber-500" /> Gaps to Close
+                    </h3>
+                    <div className="flex flex-col gap-2.5">
+                      {analysis.gaps.map((g, i) => (
+                        <div key={i} className="flex items-start gap-2.5 rounded-xl p-3" style={{ background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.2)" }}>
+                          <FiXCircle size={14} className="mt-0.5 shrink-0 text-amber-500" />
+                          <div>
+                            <p className="text-xs font-bold" style={{ color: "var(--foreground)" }}>{g.title}</p>
+                            <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>{g.detail}</p>
+                            {g.howToImprove && <p className="mt-1 text-[11px] leading-relaxed" style={{ color: "var(--accent)" }}>→ {g.howToImprove}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </CollapsibleSection>
+
+              {/* Tailored Resume + Tailored CV exports */}
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+                {/* ── Tailored Resume ── */}
+                <CollapsibleSection
+                  icon={<FiUser size={15} />}
+                  title="Tailored Resume"
+                  subtitle="Concise, role-optimized one-pager"
+                  actions={
+                    <div className="flex flex-wrap gap-2">
+                      <CopyButton text={resumeCopyText} label="Copy" />
+                      <button onClick={handleExportResumePdf} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105" style={{ background: "#ef4444" }}>
+                        <FiDownload size={12} /> PDF
+                      </button>
+                      <button onClick={handleExportResumeDocx} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105" style={{ background: "#2563eb" }}>
+                        <FiDownload size={12} /> DOCX
+                      </button>
+                    </div>
+                  }
+                >
                   <p className="mb-4 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
                     A concise, role-optimized one-pager — rewritten summary, keyword-matched skills, and achievement bullets.
                   </p>
 
                   {analysis.tailoredResume?.summary && (
                     <div className="mb-4 rounded-xl p-4" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
-                      <p className="mb-1 text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--accent)" }}>Rewritten Summary</p>
-                      <p className="text-sm leading-relaxed" style={{ color: "var(--foreground)" }}>{analysis.tailoredResume.summary}</p>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--accent)" }}>Rewritten Summary</p>
+                        <CopyButton text={analysis.tailoredResume.summary} />
+                      </div>
+                      <p className="text-sm leading-relaxed break-words" style={{ color: "var(--foreground)" }}>{analysis.tailoredResume.summary}</p>
                     </div>
                   )}
 
@@ -433,33 +505,35 @@ export default function MatchPage() {
                       <p className="text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--accent)" }}>Rewritten achievements</p>
                       {analysis.tailoredResume.bullets.map((b, i) => (
                         <div key={i} className="rounded-xl p-3.5" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
-                          <p className="text-[11px] leading-relaxed line-through opacity-60" style={{ color: "var(--muted)" }}>{b.original}</p>
+                          <p className="text-[11px] leading-relaxed line-through opacity-60 break-words" style={{ color: "var(--muted)" }}>{b.original}</p>
                           <div className="my-1.5 flex items-center gap-2">
                             <FiArrowRight size={11} style={{ color: "var(--accent)" }} />
                             <span className="h-px flex-1" style={{ background: "var(--card-border)" }} />
                           </div>
-                          <p className="text-xs leading-relaxed font-semibold" style={{ color: "var(--accent)" }}>{b.rewritten}</p>
+                          <p className="text-xs leading-relaxed font-semibold break-words" style={{ color: "var(--accent)" }}>{b.rewritten}</p>
                         </div>
                       ))}
                     </div>
                   )}
-                </div>
+                </CollapsibleSection>
 
                 {/* ── Tailored CV & Cover Letter ── */}
-                <div className="rounded-2xl p-5 sm:p-6" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 className="flex items-center gap-2 text-base font-black" style={{ color: "var(--foreground)" }}>
-                      <FiBriefcase size={16} style={{ color: "#8b5cf6" }} /> Tailored CV & Cover Letter
-                    </h3>
+                <CollapsibleSection
+                  icon={<FiBriefcase size={15} />}
+                  title="Tailored CV & Cover Letter"
+                  subtitle="Career profile, letter & highlights"
+                  actions={
                     <div className="flex flex-wrap gap-2">
-                      <button onClick={handleExportCvPdf} disabled={!analysis.tailoredCv?.coverLetter} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "#ef4444" }}>
-                        <FiDownload size={13} /> PDF
+                      <CopyButton text={cvCopyText} label="Copy" />
+                      <button onClick={handleExportCvPdf} disabled={!analysis.tailoredCv?.coverLetter} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "#ef4444" }}>
+                        <FiDownload size={12} /> PDF
                       </button>
-                      <button onClick={handleExportCvDocx} disabled={!analysis.tailoredCv?.coverLetter} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "#2563eb" }}>
-                        <FiDownload size={13} /> DOCX
+                      <button onClick={handleExportCvDocx} disabled={!analysis.tailoredCv?.coverLetter} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "#2563eb" }}>
+                        <FiDownload size={12} /> DOCX
                       </button>
                     </div>
-                  </div>
+                  }
+                >
                   <p className="mb-4 text-[11px] leading-relaxed" style={{ color: "var(--muted)" }}>
                     Review your career profile, tailored cover letter, and strongest highlights. Exports a clean, standalone cover letter — ready to send with the resume.
                   </p>
@@ -474,13 +548,19 @@ export default function MatchPage() {
                     <div className="flex flex-col gap-3">
                       {analysis.tailoredCv.profile && (
                         <div className="rounded-xl p-3.5" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
-                          <p className="mb-1 text-[10px] font-bold tracking-wider uppercase" style={{ color: "#8b5cf6" }}>Career Profile</p>
-                          <p className="text-xs leading-relaxed" style={{ color: "var(--foreground)" }}>{analysis.tailoredCv.profile}</p>
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold tracking-wider uppercase" style={{ color: "#8b5cf6" }}>Career Profile</p>
+                            <CopyButton text={analysis.tailoredCv.profile} />
+                          </div>
+                          <p className="text-xs leading-relaxed break-words" style={{ color: "var(--foreground)" }}>{analysis.tailoredCv.profile}</p>
                         </div>
                       )}
                       <div className="rounded-xl p-3.5" style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}>
-                        <p className="mb-1 text-[10px] font-bold tracking-wider uppercase" style={{ color: "#8b5cf6" }}>Cover Letter</p>
-                        <p className="text-xs leading-relaxed whitespace-pre-line" style={{ color: "var(--foreground)" }}>{analysis.tailoredCv.coverLetter}</p>
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold tracking-wider uppercase" style={{ color: "#8b5cf6" }}>Cover Letter</p>
+                          <CopyButton text={analysis.tailoredCv.coverLetter} />
+                        </div>
+                        <p className="text-xs leading-relaxed whitespace-pre-line break-words" style={{ color: "var(--foreground)" }}>{analysis.tailoredCv.coverLetter}</p>
                       </div>
                       {analysis.tailoredCv.highlights?.length > 0 && (
                         <div>
@@ -497,25 +577,25 @@ export default function MatchPage() {
                       )}
                     </div>
                   )}
-                </div>
+                </CollapsibleSection>
               </div>
 
               {/* Questions */}
-              <div className="rounded-2xl p-5 sm:p-6" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <h3 className="flex items-center gap-2 text-base font-black" style={{ color: "var(--foreground)" }}>
-                    <FiCrosshair size={16} style={{ color: "#8b5cf6" }} /> Interview Questions to Expect
-                  </h3>
+              <CollapsibleSection
+                icon={<FiCrosshair size={15} />}
+                title="Interview Questions to Expect"
+                subtitle={`${analysis.questions?.length || 0} questions with sample answers`}
+                actions={
                   <div className="flex flex-wrap gap-2">
-                    <button onClick={handleExportSheetPdf} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold" style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: "var(--muted)" }}>
+                    <button onClick={handleExportSheetPdf} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold" style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: "var(--muted)" }}>
                       <FiDownload size={11} /> Sheet PDF
                     </button>
-                    <button onClick={handleExportSheetDocx} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold" style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: "var(--muted)" }}>
+                    <button onClick={handleExportSheetDocx} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold" style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: "var(--muted)" }}>
                       <FiDownload size={11} /> Sheet DOCX
                     </button>
                   </div>
-                </div>
-
+                }
+              >
                 <div className="flex flex-col gap-2.5">
                   {analysis.questions.map((q, i) => {
                     const open = openQuestion === i
@@ -558,23 +638,24 @@ export default function MatchPage() {
                     )
                   })}
                 </div>
-              </div>
+              </CollapsibleSection>
 
               {/* Recommendations */}
               {analysis.recommendations?.length > 0 && (
-                <div className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                  <h3 className="mb-3 flex items-center gap-2 text-base font-black" style={{ color: "var(--foreground)" }}>
-                    <FiList size={16} style={{ color: "#3b82f6" }} /> Next Steps
-                  </h3>
+                <CollapsibleSection
+                  icon={<FiList size={15} />}
+                  title="Next Steps"
+                  subtitle="What to do before the interview"
+                >
                   <ul className="flex flex-col gap-2">
                     {analysis.recommendations.map((r, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm leading-relaxed" style={{ color: "var(--foreground)" }}>
+                      <li key={i} className="flex items-start gap-2 text-sm leading-relaxed break-words" style={{ color: "var(--foreground)" }}>
                         <FiCheckCircle size={14} className="mt-0.5 shrink-0" style={{ color: "#3b82f6" }} />
                         {r}
                       </li>
                     ))}
                   </ul>
-                </div>
+                </CollapsibleSection>
               )}
             </div>
           )}

@@ -2,30 +2,52 @@
 import { useState, useRef } from "react"
 import { Header } from "@/components"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import Notiflix from "notiflix"
 import { parseResumeFile } from "@/utils/parseResumeFile"
 import { getResume, saveResume, clearResume, saveResumeRawText, EMPTY_RESUME } from "@/lib/resume"
-import { FiUploadCloud, FiFileText, FiSave, FiTrash2, FiUser, FiBriefcase, FiBookOpen, FiFolder, FiAward, FiPlus, FiArrowRight, FiShield, FiZap, FiCheckCircle, FiX, FiCpu } from "react-icons/fi"
+import { FiUploadCloud, FiFileText, FiSave, FiTrash2, FiUser, FiBriefcase, FiBookOpen, FiFolder, FiAward, FiPlus, FiArrowRight, FiShield, FiZap, FiCheckCircle, FiX, FiCpu, FiChevronDown, FiChevronUp } from "react-icons/fi"
 
 if (typeof window !== "undefined") {
   Notiflix.Notify.init({ position: "right-top", borderRadius: "12px", timeout: 3200, fontSize: "13px", distance: "16px" })
 }
 
-/* ── Reusable section wrapper ── */
-const Section = ({ icon, title, children, hint }) => (
-  <div className="flex flex-col gap-3 rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-    <div className="flex items-center justify-between">
-      <h3 className="flex items-center gap-2 text-sm font-black tracking-wide uppercase" style={{ color: "var(--foreground)" }}>
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
-          {icon}
-        </span>
-        {title}
-      </h3>
-      {hint && <span className="text-[10px] font-medium" style={{ color: "var(--muted)" }}>{hint}</span>}
+/* ── Reusable collapsible section wrapper ── */
+const Section = ({ icon, title, children, hint, defaultOpen = true }) => {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
+            {icon}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-black tracking-wide uppercase" style={{ color: "var(--foreground)" }}>
+              {title}
+            </span>
+            {hint && <span className="block text-[10px] font-medium" style={{ color: "var(--muted)" }}>{hint}</span>}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "Collapse section" : "Expand section"}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+          style={{ background: "var(--background)", border: "1px solid var(--card-border)", color: "var(--muted)" }}
+        >
+          {open ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+        </button>
+      </div>
+      {open && <div className="animate-fadeInUp">{children}</div>}
     </div>
-    {children}
-  </div>
-)
+  )
+}
 
 /* ── Generic list editor for experience/education/projects/certs ── */
 const ListEditor = ({ items, onChange, fields, addLabel, emptyText }) => {
@@ -119,6 +141,7 @@ const SkillsEditor = ({ skills, onChange }) => {
 }
 
 export default function ProfilePage() {
+  const router = useRouter()
   const [form, setForm] = useState(() => getResume() || EMPTY_RESUME)
   const [rawText, setRawText] = useState(() => (typeof window !== "undefined" ? (localStorage.getItem("prepio_resume_raw") || "") : ""))
   const [parsing, setParsing] = useState(false)
@@ -146,7 +169,11 @@ export default function ProfilePage() {
       if (!res.ok) throw new Error(data.error || "Failed to structure your resume")
       setForm(data.resume)
       setEditing(true)
-      Notiflix.Notify.success("Resume parsed & structured ✨")
+      if (data.fallback) {
+        Notiflix.Notify.info("AI is unreachable right now — here's a basic structure you can edit.")
+      } else {
+        Notiflix.Notify.success("Resume parsed & structured ✨")
+      }
     } catch (err) {
       Notiflix.Notify.failure(err.message)
     } finally {
@@ -171,7 +198,11 @@ export default function ProfilePage() {
       if (!res.ok) throw new Error(data.error || "Failed to structure your resume")
       setForm(data.resume)
       setEditing(true)
-      Notiflix.Notify.success("Resume structured ✨")
+      if (data.fallback) {
+        Notiflix.Notify.info("AI is unreachable right now — here's a basic structure you can edit.")
+      } else {
+        Notiflix.Notify.success("Resume structured ✨")
+      }
     } catch (err) {
       Notiflix.Notify.failure(err.message)
     } finally {
@@ -183,6 +214,8 @@ export default function ProfilePage() {
     saveResume(form)
     if (rawText.trim()) saveResumeRawText(rawText)
     Notiflix.Notify.success("Resume saved to your browser ✅")
+    // Close the page — jump straight into the job match flow.
+    router.push("/match")
   }
 
   const handleClear = () => {

@@ -1,7 +1,20 @@
 "use client"
-import { Form, Header } from "@/components/index"
+import { Form, Header, Reveal } from "@/components/index"
 import Link from "next/link"
 import { FiTarget, FiTrendingUp, FiAward, FiCrosshair, FiMessageSquare, FiFileText, FiArrowRight, FiUploadCloud, FiZap, FiMic, FiShield } from "react-icons/fi"
+
+/* Entrance heading shared by every landing-page section. */
+const SectionHeading = ({ kicker, title, sub }) => (
+  <div className="mb-7 flex flex-col items-center gap-2 text-center">
+    <span className="rounded-full px-3 py-1 text-[10px] font-bold tracking-widest uppercase" style={{ background: "var(--accent-light)", color: "var(--accent)", border: "1px solid var(--accent)" }}>
+      {kicker}
+    </span>
+    <h2 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: "var(--foreground)" }}>
+      {title}
+    </h2>
+    {sub && <p className="max-w-xl text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{sub}</p>}
+  </div>
+)
 
 const features = [
   {
@@ -177,7 +190,7 @@ export default function Home() {
             </div>
 
             {/* Interview bubble */}
-            <div className="animate-float-delay absolute -bottom-8 -left-2 z-20 w-60 rounded-2xl p-4 shadow-2xl sm:-left-6" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+            <div className="animate-float-delay absolute -bottom-8 -left-1 z-20 w-60 rounded-2xl p-4 shadow-2xl sm:-left-4" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
               <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--muted)" }}>
                 <FiMessageSquare size={11} style={{ color: "#8b5cf6" }} /> Mock Interview
               </div>
@@ -190,7 +203,7 @@ export default function Home() {
             </div>
 
             {/* Floating chips */}
-            <div className="animate-float absolute -top-4 -right-2 z-20 flex flex-col gap-2 sm:-right-4">
+            <div className="animate-float absolute -top-4 right-0 z-20 flex flex-col gap-2 sm:-right-2">
               {["PDF ✓", "DOCX ✓"].map((t) => (
                 <span key={t} className="rounded-xl px-3 py-1.5 text-[10px] font-bold shadow-lg" style={{ background: "var(--card)", border: "1px solid var(--card-border)", color: "var(--foreground)" }}>
                   {t}
@@ -201,56 +214,73 @@ export default function Home() {
         </div>
 
         {/* How it works */}
-        <div className="stagger-children grid w-full max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
-          {steps.map(({ icon, title, desc }) => (
-            <div key={title} className="flex flex-col items-center gap-3 rounded-2xl p-5 text-center" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
-                {icon}
-              </div>
-              <div>
-                <p className="mb-1 text-sm font-bold" style={{ color: "var(--foreground)" }}>{title}</p>
-                <p className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>{desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+        <Reveal className="flex w-full max-w-4xl flex-col items-center">
+          <SectionHeading
+            kicker="How it works"
+            title="Three steps to interview-ready"
+            sub="From your resume to a tailored match — no sign-up, no setup."
+          />
+          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
+            {steps.map(({ icon, title, desc }, i) => (
+              <Reveal key={title} delay={i * 120} className="h-full">
+                <div className="flex h-full flex-col items-center gap-3 rounded-2xl p-5 text-center" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>
+                    {icon}
+                  </div>
+                  <div>
+                    <p className="mb-1 text-sm font-bold" style={{ color: "var(--foreground)" }}>{title}</p>
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>{desc}</p>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </Reveal>
 
         {/* Features */}
-        <div className="stagger-children grid w-full max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(({ icon, title, desc, color, bg, href }) => {
-            const Card = (
-              <div
-                className="flex h-full flex-col gap-3 rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-1"
-                style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}
-              >
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg} ${color}`}>{icon}</div>
-                <div>
-                  <p className="mb-1 text-sm font-bold" style={{ color: "var(--foreground)" }}>{title}</p>
-                  <p className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>{desc}</p>
+        <Reveal className="flex w-full max-w-5xl flex-col items-center">
+          <SectionHeading
+            kicker="Features"
+            title="Everything you need to ace the interview"
+            sub="Practice, analyze, and export — powered by AI, private by design."
+          />
+          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(({ icon, title, desc, color, bg, href }, i) => {
+              const Card = (
+                <div
+                  className="flex h-full flex-col gap-3 rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-1"
+                  style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}
+                >
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg} ${color}`}>{icon}</div>
+                  <div>
+                    <p className="mb-1 text-sm font-bold" style={{ color: "var(--foreground)" }}>{title}</p>
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--muted)" }}>{desc}</p>
+                  </div>
+                  {href && (
+                    <span className="mt-auto flex items-center gap-1 text-[11px] font-bold" style={{ color: "var(--accent)" }}>
+                      Try it <FiArrowRight size={11} />
+                    </span>
+                  )}
                 </div>
-                {href && (
-                  <span className="mt-auto flex items-center gap-1 text-[11px] font-bold" style={{ color: "var(--accent)" }}>
-                    Try it <FiArrowRight size={11} />
-                  </span>
-                )}
-              </div>
-            )
-            return href ? (
-              <Link key={title} href={href} className="h-full">
-                {Card}
-              </Link>
-            ) : (
-              <div key={title} className="h-full">
-                {Card}
-              </div>
-            )
-          })}
-        </div>
+              )
+              return (
+                <Reveal key={title} delay={(i % 3) * 120} className="h-full">
+                  {href ? <Link href={href} className="block h-full">{Card}</Link> : Card}
+                </Reveal>
+              )
+            })}
+          </div>
+        </Reveal>
 
         {/* Form */}
-        <div className="animate-fadeInUp w-full max-w-2xl">
+        <Reveal className="w-full max-w-2xl">
+          <SectionHeading
+            kicker="Start now"
+            title="Practice your next interview"
+            sub="Configure a session and get role-specific questions with scoring and explanations."
+          />
           <Form />
-        </div>
+        </Reveal>
       </main>
     </div>
   )

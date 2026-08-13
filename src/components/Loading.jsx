@@ -22,11 +22,11 @@ const Loading = ({ message = "Generating your questions..." }) => {
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p className="text-sm font-bold tracking-wide" style={{ color: "var(--foreground)" }}>
+        <div className="flex max-w-[88vw] flex-col items-center gap-3 px-4 text-center sm:max-w-md sm:px-0">
+          <p className="text-sm font-bold tracking-wide break-words text-balance" style={{ color: "var(--foreground)" }}>
             {message}
           </p>
-          <div className="h-1.5 w-52 overflow-hidden rounded-full" style={{ background: "var(--card-border)" }}>
+          <div className="h-1.5 w-52 max-w-[70vw] overflow-hidden rounded-full" style={{ background: "var(--card-border)" }}>
             <div className="loading-shimmer h-full w-full rounded-full" />
           </div>
         </div>

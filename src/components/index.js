@@ -10,5 +10,7 @@ import ThemeSwitcher from "./ThemeSwitcher"
 import PWAInstaller from "./PWAInstaller"
 import DailyBriefingCard from "./DailyBriefingCard"
 import WeeklyPlanCard from "./WeeklyPlanCard"
+import CollapsibleSection from "./CollapsibleSection"
+import Reveal from "./Reveal"
 
-export { Form, Header, Brand, Loading, CustomSelect, ShareModal, KeyboardShortcutsModal, ThemeProvider, ThemeSwitcher, PWAInstaller, DailyBriefingCard, WeeklyPlanCard }
+export { Form, Header, Brand, Loading, CustomSelect, ShareModal, KeyboardShortcutsModal, ThemeProvider, ThemeSwitcher, PWAInstaller, DailyBriefingCard, WeeklyPlanCard, CollapsibleSection, Reveal }
