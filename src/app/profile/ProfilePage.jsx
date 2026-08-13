@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import Notiflix from "notiflix"
 import { parseResumeFile } from "@/utils/parseResumeFile"
+import { basicParseResume } from "@/lib/basicResumeParser"
 import { getResume, saveResume, clearResume, saveResumeRawText, EMPTY_RESUME } from "@/lib/resume"
 import { FiUploadCloud, FiFileText, FiSave, FiTrash2, FiUser, FiBriefcase, FiBookOpen, FiFolder, FiAward, FiPlus, FiArrowRight, FiShield, FiZap, FiCheckCircle, FiX, FiCpu, FiChevronDown, FiChevronUp } from "react-icons/fi"
 
@@ -146,11 +147,20 @@ export default function ProfilePage() {
   const [rawText, setRawText] = useState("")
   const [parsing, setParsing] = useState(false)
   const [parseElapsed, setParseElapsed] = useState(0)
+  const [aiPolishing, setAiPolishing] = useState(false)
+  const [aiElapsed, setAiElapsed] = useState(0)
   const [editing, setEditing] = useState(false)
   const fileRef = useRef(null)
   const dragCounter = useRef(0)
   const [dragging, setDragging] = useState(false)
   const parseTimerRef = useRef(null)
+  const aiTimerRef = useRef(null)
+  /* True while a background AI polish is in flight — guards against
+     double-clicking "Structure my resume" spawning overlapping requests. */
+  const polishInFlightRef = useRef(false)
+  /* True once the user manually edits any field — used so a background AI
+     polish never clobbers edits made while it was running. */
+  const userEditedRef = useRef(false)
 
   /* Load browser-only data after hydration so the server-rendered HTML
      matches the client (localStorage isn't available during SSR — reading it
@@ -161,10 +171,14 @@ export default function ProfilePage() {
     setRawText(localStorage.getItem("prepio_resume_raw") || "")
   }, [])
 
-  /* Clear the elapsed-seconds timer if the user navigates away mid-parse. */
-  useEffect(() => () => {
-    if (parseTimerRef.current) clearInterval(parseTimerRef.current)
-  }, [])
+  /* Clear timers if the user navigates away mid-parse/polish. */
+  useEffect(
+    () => () => {
+      if (parseTimerRef.current) clearInterval(parseTimerRef.current)
+      if (aiTimerRef.current) clearInterval(aiTimerRef.current)
+    },
+    []
+  )
 
   const startParsing = () => {
     if (parseTimerRef.current) clearInterval(parseTimerRef.current)
@@ -179,7 +193,53 @@ export default function ProfilePage() {
     setParsing(false)
   }
 
-  const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+  const setField = (key, value) => {
+    userEditedRef.current = true
+    setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  /* Apply the on-device structure instantly, then ask the server to polish it
+     with AI in the background. The user can start editing immediately — the
+     AI result only replaces the form if they haven't touched anything. */
+  const structureAndPolish = async (text) => {
+    if (polishInFlightRef.current) return
+    polishInFlightRef.current = true
+    userEditedRef.current = false
+    setForm(basicParseResume(text))
+    setEditing(true)
+    Notiflix.Notify.success("Structured on your device — polishing with AI…")
+
+    setAiPolishing(true)
+    setAiElapsed(0)
+    if (aiTimerRef.current) clearInterval(aiTimerRef.current)
+    aiTimerRef.current = setInterval(() => setAiElapsed((s) => s + 1), 1000)
+    try {
+      const res = await fetch("/api/parseResume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rawText: text }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Failed to structure your resume")
+      if (!userEditedRef.current) {
+        setForm(data.resume)
+        if (data.fallback) {
+          Notiflix.Notify.info("AI polish is unavailable right now — the on-device structure below is ready to edit.")
+        } else {
+          Notiflix.Notify.success("AI polish complete ✨")
+        }
+      } else {
+        Notiflix.Notify.info("AI finished while you were editing — kept your changes. Review and save when ready.")
+      }
+    } catch {
+      Notiflix.Notify.info("AI polish unavailable right now — the on-device structure below is ready to edit.")
+    } finally {
+      setAiPolishing(false)
+      if (aiTimerRef.current) clearInterval(aiTimerRef.current)
+      aiTimerRef.current = null
+      polishInFlightRef.current = false
+    }
+  }
 
   const handleFile = async (file) => {
     if (!file || parsing) return
@@ -189,20 +249,7 @@ export default function ProfilePage() {
       if (!text.trim()) throw new Error("No readable text found in that file. Try pasting your resume as text instead.")
       setRawText(text)
       saveResumeRawText(text)
-      const res = await fetch("/api/parseResume", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText: text }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Failed to structure your resume")
-      setForm(data.resume)
-      setEditing(true)
-      if (data.fallback) {
-        Notiflix.Notify.info("We couldn't reach the AI, so we structured your resume on-device — review the fields and edit anything missing.")
-      } else {
-        Notiflix.Notify.success("Resume parsed & structured ✨")
-      }
+      await structureAndPolish(text)
     } catch (err) {
       Notiflix.Notify.failure(err.message)
     } finally {
@@ -215,28 +262,9 @@ export default function ProfilePage() {
       Notiflix.Notify.failure("Paste your resume text first.")
       return
     }
-    startParsing()
-    try {
-      saveResumeRawText(rawText)
-      const res = await fetch("/api/parseResume", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Failed to structure your resume")
-      setForm(data.resume)
-      setEditing(true)
-      if (data.fallback) {
-        Notiflix.Notify.info("AI is unreachable right now — here's a basic structure you can edit.")
-      } else {
-        Notiflix.Notify.success("Resume structured ✨")
-      }
-    } catch (err) {
-      Notiflix.Notify.failure(err.message)
-    } finally {
-      stopParsing()
-    }
+    if (parsing) return
+    saveResumeRawText(rawText)
+    await structureAndPolish(rawText)
   }
 
   const handleSave = () => {
@@ -293,6 +321,16 @@ export default function ProfilePage() {
             </span>
           </div>
 
+          {/* Background AI polish indicator */}
+          {aiPolishing && (
+            <div className="mb-6 flex items-center gap-2.5 rounded-xl p-3.5 text-xs font-semibold" style={{ background: "var(--accent-light)", border: "1px dashed var(--accent)", color: "var(--accent)" }}>
+              <FiCpu size={14} className="shrink-0 animate-pulse" />
+              <span>
+                Polishing with AI… {aiElapsed}s — your structure is ready below, feel free to start editing.
+              </span>
+            </div>
+          )}
+
           {!editing ? (
             <div className="flex flex-col gap-6">
               {/* Upload zone */}
@@ -325,11 +363,11 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-sm font-bold" style={{ color: "var(--foreground)" }}>
-                    {parsing ? `Structuring with AI… ${parseElapsed}s` : "Drop your resume here or click to browse"}
+                    {parsing ? `Reading your file… ${parseElapsed}s` : "Drop your resume here or click to browse"}
                   </p>
                   <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
                     {parsing
-                      ? "Reading your file and building a structured profile — the free AI plan can take up to a minute."
+                      ? "Reading the document — structuring is instant once it's loaded."
                       : "PDF, DOCX, or TXT — Prepio reads it and structures it for you"}
                   </p>
                 </div>
@@ -351,7 +389,7 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[10px]" style={{ color: "var(--muted)" }}>{rawText.length} characters</span>
                   <button onClick={handlePaste} disabled={parsing} className="flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-white transition-transform hover:scale-105 disabled:opacity-60" style={{ background: "var(--accent)" }}>
-                    {parsing ? `Structuring… ${parseElapsed}s` : <><FiCpu size={13} /> Structure my resume</>}
+                    {parsing ? `Reading… ${parseElapsed}s` : <><FiCpu size={13} /> Structure my resume</>}
                   </button>
                 </div>
               </div>

@@ -6,7 +6,7 @@ import { FiTarget, FiTrendingUp, FiAward, FiCrosshair, FiMessageSquare, FiFileTe
 /* Entrance heading shared by every landing-page section. */
 const SectionHeading = ({ kicker, title, sub }) => (
   <div className="mb-7 flex flex-col items-center gap-2 text-center">
-    <span className="rounded-full px-3 py-1 text-[10px] font-bold tracking-widest uppercase" style={{ background: "var(--accent-light)", color: "var(--accent)", border: "1px solid var(--accent)" }}>
+    <span className="rounded-full px-3 py-1 text-[10px] font-bold tracking-widest whitespace-nowrap uppercase" style={{ background: "var(--accent-light)", color: "var(--accent)", border: "1px solid var(--accent)" }}>
       {kicker}
     </span>
     <h2 className="text-2xl font-black tracking-tight sm:text-3xl" style={{ color: "var(--foreground)" }}>
@@ -147,8 +147,12 @@ export default function Home() {
 
           {/* Product preview */}
           <div className="relative mx-auto mb-10 w-full max-w-md lg:mb-0 lg:max-w-none">
-            <div className="hero-blob top-4 left-0 h-48 w-48" style={{ background: "var(--accent)" }} />
-            <div className="hero-blob right-0 bottom-4 h-56 w-56" style={{ background: "#8b5cf6" }} />
+            {/* Blobs are clipped to this container so their blur can never
+                spill past the screen edge on narrow phones. */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              <div className="hero-blob top-4 left-0 h-48 w-48" style={{ background: "var(--accent)" }} />
+              <div className="hero-blob right-0 bottom-4 h-56 w-56" style={{ background: "#8b5cf6" }} />
+            </div>
 
             {/* Match card */}
             <div className="animate-float relative z-10 rounded-2xl p-5 shadow-2xl" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>

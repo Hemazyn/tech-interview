@@ -45,7 +45,19 @@ function isInsufficientCredits(error) {
  * runs out of credits the request is retried on the free model chain so
  * users aren't blocked by a $0 balance.
  */
-export async function runAI({ messages, model = DEFAULT_MODEL, temperature = 0.7, maxTokens, timeoutMs = REQUEST_TIMEOUT_MS }) {
+export async function runAI({
+  messages,
+  model = DEFAULT_MODEL,
+  temperature = 0.7,
+  maxTokens,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  // Optional HARD budget for the WHOLE call — across every model in the chain
+  // and every retry. Without it, a slow reasoning model (or a chain of
+  // rate-limited free models) can keep the user waiting for minutes. Callers
+  // like resume parsing pass a strict deadline so the spinner can never spin
+  // past it.
+  deadlineMs,
+}) {
   const chain = [model]
   // Free models share rate-limited upstream pools — when the primary model is
   // itself free, expose the whole free chain so a 429 (or a truncated
@@ -54,13 +66,20 @@ export async function runAI({ messages, model = DEFAULT_MODEL, temperature = 0.7
     for (const fm of FREE_MODELS) if (!chain.includes(fm)) chain.push(fm)
   }
   let lastError
+  const deadline = deadlineMs ? Date.now() + deadlineMs : null
+  const timeLeft = () => (deadline ? Math.max(0, deadline - Date.now()) : Infinity)
+  const deadlineHit = () => new Error("The AI took too long to respond — please try again.")
 
   for (let m = 0; m < chain.length; m++) {
     const currentModel = chain[m]
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (timeLeft() <= 0) throw deadlineHit()
       try {
         const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), timeoutMs)
+        // Per-attempt timeout = min(caller timeout, remaining deadline) so the
+        // overall budget is never exceeded even when the chain rotates.
+        const attemptTimeout = Math.min(timeoutMs, timeLeft())
+        const timer = setTimeout(() => controller.abort(), attemptTimeout)
         let completion
         try {
           completion = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -96,6 +115,10 @@ export async function runAI({ messages, model = DEFAULT_MODEL, temperature = 0.7
       } catch (error) {
         lastError = error
 
+        // Deadline expired while this request was in flight (our abort fired)
+        // → surface the friendly message instead of a raw AbortError.
+        if (deadline && Date.now() >= deadline) throw deadlineHit()
+
         // Paid model is out of credits → retry on the free chain.
         if (isInsufficientCredits(error) && m === 0 && FREE_MODELS.length) {
           for (const fm of FREE_MODELS) if (!chain.includes(fm)) chain.push(fm)
@@ -119,7 +142,8 @@ export async function runAI({ messages, model = DEFAULT_MODEL, temperature = 0.7
           }
           throw error
         }
-        await new Promise((resolve) => setTimeout(resolve, 600 * attempt))
+        // Backoff capped by the remaining deadline so we never sleep past it.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(600 * attempt, timeLeft())))
       }
     }
   }
@@ -179,7 +203,7 @@ export function parseJsonContent(content) {
 }
 
 /** Convenience: run AI with a system + user message and parse JSON out of it. */
-export async function runJsonAI({ system, user, model, temperature, maxTokens, timeoutMs }) {
+export async function runJsonAI({ system, user, model, temperature, maxTokens, timeoutMs, deadlineMs }) {
   const content = await runAI({
     messages: [
       { role: "system", content: system },
@@ -189,6 +213,7 @@ export async function runJsonAI({ system, user, model, temperature, maxTokens, t
     temperature,
     maxTokens,
     timeoutMs,
+    deadlineMs,
   })
   return parseJsonContent(content)
 }

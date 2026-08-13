@@ -43,9 +43,12 @@ export async function POST(req) {
       user: `Parse this resume:\n\n"""\n${rawText.slice(0, 8000)}\n"""`,
       temperature: 0.2,
       model: PARSE_MODEL,
-      // Free models (and the fallback reasoning chain) can be slow — give
-      // parsing room to finish instead of aborting into the offline parser.
-      timeoutMs: 100_000,
+      // Fast model first; if it 429s, the free chain rotates. The hard
+      // deadlineMs caps the WHOLE chain (models × retries) so a busy pool can
+      // never keep the user waiting for minutes — the client already shows an
+      // on-device structure instantly and this call just polishes it.
+      timeoutMs: 45_000,
+      deadlineMs: 60_000,
       maxTokens: 5000,
     })
     const resume = normalizeResume(parsed || {})

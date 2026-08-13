@@ -50,7 +50,11 @@
 html,
 body {
   /* Prevent any stray element (floating chips, wide cards, long tokens)
-     from forcing horizontal scrolling on narrow mobile screens. */
+     from forcing horizontal scrolling on narrow mobile screens.
+     `hidden` is the universally-supported fallback; `clip` (iOS Safari 16+,
+     modern Chrome/Firefox) is preferred because it doesn't create a new
+     scroll container. Declared after `hidden` so supporting browsers use it. */
+  overflow-x: hidden;
   overflow-x: clip;
   /* Keep iOS Safari from auto-zooming when a focused input is smaller than 16px */
   -webkit-text-size-adjust: 100%;
@@ -583,6 +587,10 @@ input[type="range"]::-moz-range-thumb {
 .hero-blob {
   position: absolute;
   border-radius: 9999px;
+  /* Blur extends an element's overflow area in WebKit/Safari even when the
+     element box itself fits inside the viewport — on older mobile Safari
+     (which lacks `overflow-x: clip`) that caused horizontal scrolling on
+     phones. Blobs are decorative, so they are clipped to the hero container. */
   filter: blur(72px);
   opacity: 0.25;
   pointer-events: none;
