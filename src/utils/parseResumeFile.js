@@ -8,6 +8,27 @@
  * initial bundle — they only load when a user actually uploads a file.
  */
 
+/* ── Legacy browser shims ───────────────────────────────────────────────
+   pdfjs-dist v6 references the global `Iterator` at module scope (it polyfills
+   `Iterator.prototype.join`) and uses `Promise.withResolvers` throughout. Old
+   iOS Safari (< 18) has no `Iterator` global and (before 17.4) lacks
+   `Promise.withResolvers` — which made PDF uploads crash with
+   "Can't find variable: Iterator". Install minimal stand-ins before the
+   library is imported. Both are no-ops on modern browsers. */
+if (typeof globalThis.Iterator === "undefined") {
+  globalThis.Iterator = class Iterator {}
+}
+if (typeof Promise.withResolvers !== "function") {
+  Promise.withResolvers = function withResolvers() {
+    let resolve, reject
+    const promise = new Promise((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+}
+
 export async function parseResumeFile(file) {
   const name = (file?.name || "").toLowerCase()
 

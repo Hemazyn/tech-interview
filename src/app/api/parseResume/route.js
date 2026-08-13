@@ -3,7 +3,11 @@ import { runJsonAI } from "@/lib/ai"
 import { normalizeResume } from "@/lib/resume"
 import { basicParseResume } from "@/lib/basicResumeParser"
 
-export const maxDuration = 60
+export const maxDuration = 120
+
+/* Fast, non-reasoning free model — resume extraction doesn't need a slow
+   reasoning model. Falls back to the rotating free chain on rate limits. */
+const PARSE_MODEL = process.env.PARSE_MODEL || "nvidia/nemotron-3-nano-30b-a3b:free"
 
 const SYSTEM = `You are an expert resume parser. Convert raw resume/CV text into a clean structured JSON object. Extract as much detail as possible and be faithful to the source — never invent experience, companies, degrees, or skills that are not present in the text.
 
@@ -36,8 +40,13 @@ export async function POST(req) {
   try {
     const parsed = await runJsonAI({
       system: SYSTEM,
-      user: `Parse this resume:\n\n"""\n${rawText.slice(0, 12000)}\n"""`,
+      user: `Parse this resume:\n\n"""\n${rawText.slice(0, 8000)}\n"""`,
       temperature: 0.2,
+      model: PARSE_MODEL,
+      // Free models (and the fallback reasoning chain) can be slow — give
+      // parsing room to finish instead of aborting into the offline parser.
+      timeoutMs: 100_000,
+      maxTokens: 5000,
     })
     const resume = normalizeResume(parsed || {})
     return NextResponse.json({ resume })

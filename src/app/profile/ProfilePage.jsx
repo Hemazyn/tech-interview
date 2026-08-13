@@ -1,5 +1,5 @@
 "use client"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Header } from "@/components"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -142,19 +142,48 @@ const SkillsEditor = ({ skills, onChange }) => {
 
 export default function ProfilePage() {
   const router = useRouter()
-  const [form, setForm] = useState(() => getResume() || EMPTY_RESUME)
-  const [rawText, setRawText] = useState(() => (typeof window !== "undefined" ? (localStorage.getItem("prepio_resume_raw") || "") : ""))
+  const [form, setForm] = useState(EMPTY_RESUME)
+  const [rawText, setRawText] = useState("")
   const [parsing, setParsing] = useState(false)
+  const [parseElapsed, setParseElapsed] = useState(0)
   const [editing, setEditing] = useState(false)
   const fileRef = useRef(null)
   const dragCounter = useRef(0)
   const [dragging, setDragging] = useState(false)
+  const parseTimerRef = useRef(null)
+
+  /* Load browser-only data after hydration so the server-rendered HTML
+     matches the client (localStorage isn't available during SSR — reading it
+     in a lazy useState initializer caused a hydration mismatch on the
+     character counter). */
+  useEffect(() => {
+    setForm(getResume() || EMPTY_RESUME)
+    setRawText(localStorage.getItem("prepio_resume_raw") || "")
+  }, [])
+
+  /* Clear the elapsed-seconds timer if the user navigates away mid-parse. */
+  useEffect(() => () => {
+    if (parseTimerRef.current) clearInterval(parseTimerRef.current)
+  }, [])
+
+  const startParsing = () => {
+    if (parseTimerRef.current) clearInterval(parseTimerRef.current)
+    setParsing(true)
+    setParseElapsed(0)
+    parseTimerRef.current = setInterval(() => setParseElapsed((s) => s + 1), 1000)
+  }
+
+  const stopParsing = () => {
+    if (parseTimerRef.current) clearInterval(parseTimerRef.current)
+    parseTimerRef.current = null
+    setParsing(false)
+  }
 
   const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }))
 
   const handleFile = async (file) => {
-    if (!file) return
-    setParsing(true)
+    if (!file || parsing) return
+    startParsing()
     try {
       const text = await parseResumeFile(file)
       if (!text.trim()) throw new Error("No readable text found in that file. Try pasting your resume as text instead.")
@@ -170,14 +199,14 @@ export default function ProfilePage() {
       setForm(data.resume)
       setEditing(true)
       if (data.fallback) {
-        Notiflix.Notify.info("AI is unreachable right now — here's a basic structure you can edit.")
+        Notiflix.Notify.info("We couldn't reach the AI, so we structured your resume on-device — review the fields and edit anything missing.")
       } else {
         Notiflix.Notify.success("Resume parsed & structured ✨")
       }
     } catch (err) {
       Notiflix.Notify.failure(err.message)
     } finally {
-      setParsing(false)
+      stopParsing()
     }
   }
 
@@ -186,7 +215,7 @@ export default function ProfilePage() {
       Notiflix.Notify.failure("Paste your resume text first.")
       return
     }
-    setParsing(true)
+    startParsing()
     try {
       saveResumeRawText(rawText)
       const res = await fetch("/api/parseResume", {
@@ -206,7 +235,7 @@ export default function ProfilePage() {
     } catch (err) {
       Notiflix.Notify.failure(err.message)
     } finally {
-      setParsing(false)
+      stopParsing()
     }
   }
 
@@ -284,7 +313,7 @@ export default function ProfilePage() {
                   setDragging(false)
                   handleFile(e.dataTransfer.files?.[0])
                 }}
-                className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-10 text-center transition-all"
+                className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-10 text-center transition-all ${parsing ? "pointer-events-none" : ""}`}
                 style={{
                   borderColor: dragging ? "var(--accent)" : "var(--card-border)",
                   background: dragging ? "var(--accent-light)" : "var(--card)",
@@ -296,10 +325,12 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-sm font-bold" style={{ color: "var(--foreground)" }}>
-                    {parsing ? "Parsing & structuring..." : "Drop your resume here or click to browse"}
+                    {parsing ? `Structuring with AI… ${parseElapsed}s` : "Drop your resume here or click to browse"}
                   </p>
                   <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-                    PDF, DOCX, or TXT — Prepio reads it and structures it for you
+                    {parsing
+                      ? "Reading your file and building a structured profile — the free AI plan can take up to a minute."
+                      : "PDF, DOCX, or TXT — Prepio reads it and structures it for you"}
                   </p>
                 </div>
                 <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
@@ -320,7 +351,7 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[10px]" style={{ color: "var(--muted)" }}>{rawText.length} characters</span>
                   <button onClick={handlePaste} disabled={parsing} className="flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-white transition-transform hover:scale-105 disabled:opacity-60" style={{ background: "var(--accent)" }}>
-                    {parsing ? "Structuring..." : <><FiCpu size={13} /> Structure my resume</>}
+                    {parsing ? `Structuring… ${parseElapsed}s` : <><FiCpu size={13} /> Structure my resume</>}
                   </button>
                 </div>
               </div>

@@ -74,7 +74,9 @@ Analyze the match, generate the 10-12 intense interview questions (majority deep
       system: SYSTEM,
       user,
       temperature: 0.5,
-      maxTokens: 5200,
+      // Generous budget: free reasoning models spend part of it "thinking"
+      // before producing the large analysis JSON.
+      maxTokens: 8000,
     })
 
     const score = Math.max(0, Math.min(100, Math.round(Number(parsed?.matchScore) || 0)))

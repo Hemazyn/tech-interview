@@ -31,12 +31,14 @@ export default function CollapsibleSection({
       className={`overflow-hidden rounded-2xl ${className}`}
       style={{ background: "var(--card)", border: "1px solid var(--card-border)", ...style }}
     >
-      <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
+      {/* Header wraps onto two rows on small screens so long titles and
+          action buttons (copy / export) never overflow the viewport. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 sm:flex-nowrap sm:p-5">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+          className={`flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity hover:opacity-90 ${actions ? "basis-full sm:basis-auto" : "sm:basis-auto"}`}
         >
           {icon && (
             <span
@@ -58,7 +60,7 @@ export default function CollapsibleSection({
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {actions}
           <button
             type="button"

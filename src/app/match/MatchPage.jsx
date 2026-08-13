@@ -9,7 +9,7 @@ import { companyOptions, companies } from "@/lib/companies"
 import CustomSelect from "@/components/CustomSelect"
 import {
   FiCrosshair, FiTrendingUp, FiAlertTriangle, FiChevronDown, FiChevronUp, FiDownload, FiFileText,
-  FiSave, FiTrash2, FiArrowRight, FiMessageSquare, FiCheckCircle, FiXCircle, FiList, FiLayers, FiCopy, FiUser, FiBriefcase,
+  FiSave, FiTrash2, FiArrowRight, FiMessageSquare, FiCheckCircle, FiXCircle, FiList, FiLayers, FiCopy, FiUser, FiBriefcase, FiEye,
 } from "react-icons/fi"
 
 if (typeof window !== "undefined") {
@@ -98,11 +98,19 @@ export default function MatchPage() {
   const [compareIds, setCompareIds] = useState([])
   const [openQuestion, setOpenQuestion] = useState(null)
   const [hasResumeData, setHasResumeData] = useState(false)
+  const [activeHistoryId, setActiveHistoryId] = useState(null)
 
   useEffect(() => {
     setHasResumeData(hasResume())
     setHistory(getJobAnalyses())
   }, [])
+
+  /* Scroll to the results once a history item has been loaded (state must be
+     committed first — the element doesn't exist at click time otherwise). */
+  useEffect(() => {
+    if (!activeHistoryId) return
+    document.getElementById("match-results")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [activeHistoryId])
 
   const handleAnalyze = async () => {
     if (jobDescription.trim().length < 40) {
@@ -117,6 +125,7 @@ export default function MatchPage() {
     setError(null)
     setAnalysis(null)
     setSavedId(null)
+    setActiveHistoryId(null)
     try {
       const res = await fetch("/api/jobMatch", {
         method: "POST",
@@ -137,8 +146,9 @@ export default function MatchPage() {
 
   const handleSave = () => {
     if (!analysis) return
-    const saved = saveJobAnalysis({ ...analysis, jobDescription: jobDescription.slice(0, 500) })
+    const saved = saveJobAnalysis({ ...analysis, jobDescription: jobDescription.slice(0, 6000) })
     setSavedId(saved.id)
+    setActiveHistoryId(saved.id)
     setHistory(getJobAnalyses())
     Notiflix.Notify.success("Analysis saved to history 💾")
   }
@@ -146,6 +156,18 @@ export default function MatchPage() {
   const handleDelete = (id) => {
     deleteJobAnalysis(id)
     setHistory(getJobAnalyses())
+    if (activeHistoryId === id) setActiveHistoryId(null)
+  }
+
+  /* Load a saved analysis back into the results view — as if that job
+     description had just been pasted — and restore the description text. */
+  const handleLoadHistory = (h) => {
+    setAnalysis(h)
+    setJobDescription(h.jobDescription || "")
+    setSavedId(h.id)
+    setActiveHistoryId(h.id)
+    setError(null)
+    setOpenQuestion(null)
   }
 
   const toggleCompare = (id) => {
@@ -382,7 +404,7 @@ export default function MatchPage() {
 
           {/* Results */}
           {!loading && analysis && (
-            <div className="animate-fadeInUp mt-8 flex flex-col gap-4">
+            <div id="match-results" className="animate-fadeInUp mt-8 flex flex-col gap-4">
               {/* Score banner */}
               <CollapsibleSection
                 icon={<FiCrosshair size={15} />}
@@ -668,7 +690,7 @@ export default function MatchPage() {
                 {compareIds.length > 0 && <span className="text-xs font-bold" style={{ color: "#8b5cf6" }}>— comparing {compareIds.length}/2</span>}
               </h2>
               {history.length > 0 && (
-                <button onClick={() => { if (confirm("Clear all job match history?")) { clearJobAnalyses(); setHistory([]); setCompareIds([]) } }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ color: "#ef4444", background: "#ef444410", border: "1px solid #ef444430" }}>
+                <button onClick={() => { if (confirm("Clear all job match history?")) { clearJobAnalyses(); setHistory([]); setCompareIds([]); setActiveHistoryId(null) } }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold" style={{ color: "#ef4444", background: "#ef444410", border: "1px solid #ef444430" }}>
                   <FiTrash2 size={12} /> Clear
                 </button>
               )}
@@ -681,22 +703,30 @@ export default function MatchPage() {
             ) : (
               <div className="flex flex-col gap-2.5">
                 {history.map((h) => (
-                  <div key={h.id} className="flex flex-col gap-3 rounded-2xl p-4 transition-all hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between" style={{ background: "var(--card)", border: "1px solid var(--card-border)" }}>
-                    <button onClick={() => toggleCompare(h.id)} className="flex items-center gap-3 text-left" title="Select for compare">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2" style={{ borderColor: compareIds.includes(h.id) ? "#8b5cf6" : "var(--card-border)", background: compareIds.includes(h.id) ? "#8b5cf6" : "transparent" }}>
+                  <div key={h.id} className={`flex flex-col gap-3 rounded-2xl p-4 transition-all sm:flex-row sm:items-center sm:justify-between ${activeHistoryId === h.id ? "" : "hover:-translate-y-0.5"}`} style={{ background: "var(--card)", border: `1px solid ${activeHistoryId === h.id ? "var(--accent)" : "var(--card-border)"}` }}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <button onClick={() => toggleCompare(h.id)} aria-label="Select for compare" title="Select for compare" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2" style={{ borderColor: compareIds.includes(h.id) ? "#8b5cf6" : "var(--card-border)", background: compareIds.includes(h.id) ? "#8b5cf6" : "transparent" }}>
                         {compareIds.includes(h.id) && <FiCheckCircle size={12} className="text-white" />}
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold" style={{ color: "var(--foreground)" }}>{h.jobTitle}</p>
-                        <p className="text-[11px]" style={{ color: "var(--muted)" }}>
-                          {h.company && `${h.company} · `}{new Date(h.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
-                      </div>
-                    </button>
+                      </button>
+                      <button onClick={() => handleLoadHistory(h)} className="flex min-w-0 flex-1 items-center gap-3 text-left" title="View this analysis">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold" style={{ color: "var(--foreground)" }}>{h.jobTitle}</p>
+                          <p className="text-[11px]" style={{ color: "var(--muted)" }}>
+                            {h.company && `${h.company} · `}{new Date(h.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          </p>
+                        </div>
+                        {activeHistoryId === h.id && (
+                          <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "var(--accent-light)", color: "var(--accent)" }}>Viewing</span>
+                        )}
+                      </button>
+                    </div>
                     <div className="flex items-center gap-3 pl-8 sm:pl-0">
                       <span className="text-lg font-black" style={{ color: h.matchScore >= 70 ? "#22c55e" : h.matchScore >= 40 ? "#f59e0b" : "#ef4444" }}>
                         {h.matchScore}%
                       </span>
+                      <button onClick={() => handleLoadHistory(h)} className="rounded-lg p-2" style={{ color: "var(--accent)", background: "var(--accent-light)" }} title="View analysis">
+                        <FiEye size={13} />
+                      </button>
                       <button onClick={() => handleDelete(h.id)} className="rounded-lg p-2" style={{ color: "#ef4444", background: "#ef444410" }} title="Delete analysis">
                         <FiTrash2 size={13} />
                       </button>
